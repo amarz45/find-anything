@@ -1,7 +1,10 @@
 package io.github.amarz45.findanything.ui;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.core.json.JsonWriteFeature;
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.json.JsonMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import io.github.amarz45.findanything.agent.Answer;
@@ -38,8 +41,13 @@ import io.github.amarz45.findanything.search.SearchResult;
 import io.github.amarz45.findanything.storage.IndexMode;
 import io.github.amarz45.findanything.storage.IndexedFile;
 import io.github.amarz45.findanything.storage.SearchFilters;
+import java.io.BufferedReader;
 import java.io.IOException;
+import java.io.InputStreamReader;
 import java.io.PrintWriter;
+import java.io.Reader;
+import java.io.StringWriter;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.AccessDeniedException;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.NotDirectoryException;
@@ -113,7 +121,16 @@ public final class CliApp implements Callable<Integer> {
 
     private final FindAnythingService findAnythingService;
     private boolean readOnlyNoteShown;
+    private BufferedReader in;
     @Spec CommandSpec spec;
+
+    @Option(
+            names = "--eval-session",
+            description =
+                    "Run an evaluation session for KUMA: read one JSON request per line on"
+                            + " standard input and answer each with one JSON line, all in one"
+                            + " conversation.")
+    boolean evalSession;
 
     public CliApp(FindAnythingService findAnythingService) {
         this.findAnythingService = findAnythingService;
@@ -146,11 +163,21 @@ public final class CliApp implements Callable<Integer> {
 
     /** Runs one command line and returns its exit code; never calls {@code System.exit}. */
     public int run(String[] args) {
-        return run(args, new PrintWriter(System.out, true), new PrintWriter(System.err, true));
+        return run(
+                args,
+                new BufferedReader(new InputStreamReader(System.in, StandardCharsets.UTF_8)),
+                new PrintWriter(System.out, true),
+                new PrintWriter(System.err, true));
     }
 
     /** As {@link #run(String[])}, writing to the given streams (for tests). */
     public int run(String[] args, PrintWriter out, PrintWriter err) {
+        return run(args, new BufferedReader(Reader.nullReader()), out, err);
+    }
+
+    /** As {@link #run(String[])}, with the given streams; only {@code --eval-session} reads. */
+    public int run(String[] args, BufferedReader in, PrintWriter out, PrintWriter err) {
+        this.in = in;
         CommandLine commandLine = new CommandLine(this);
         commandLine.setOut(out);
         commandLine.setErr(err);
@@ -161,8 +188,71 @@ public final class CliApp implements Callable<Integer> {
 
     /** {@code findany} alone prints help, like most command-line tools. */
     @Override
-    public Integer call() {
+    public Integer call() throws Exception {
+        if (evalSession) {
+            return runEvalSession(spec.commandLine().getOut(), spec.commandLine().getErr());
+        }
         spec.commandLine().usage(spec.commandLine().getOut());
+        return 0;
+    }
+
+    // ------------------------------------------------------------------ findany --eval-session
+
+    /**
+     * The KUMA evaluation entry point ({@code java -jar my-agent.jar --eval-session}, Stage 3).
+     * KUMA's runner starts one process per test case and sends each input as one JSON line on
+     * standard input: {@code {"id":"1","input":"...","otlp":{...}}}. Every input goes to the same
+     * conversation, as {@code ask --continue} would, and each gets one JSON line back with the same
+     * id: {@code {"id":"1","output":"...","telemetry_export_ok":false}}. The output is what {@code
+     * findany ask} prints: the answer, then its sources or files and any notices. Standard output
+     * carries only these lines; progress and errors go to standard error. The session ends at the
+     * end of the input, with exit code 0; a failure ends it with exit code 1.
+     */
+    private int runEvalSession(PrintWriter out, PrintWriter err) throws Exception {
+        openIndex(err);
+        catchUp(err);
+        Conversation conversation = findAnythingService.newConversation();
+        // Non-ASCII characters are escaped, so the lines are valid UTF-8 whatever the locale.
+        ObjectMapper mapper =
+                JsonMapper.builder().enable(JsonWriteFeature.ESCAPE_NON_ASCII).build();
+        String line;
+        while ((line = in.readLine()) != null) {
+            if (line.isBlank()) {
+                continue;
+            }
+            JsonNode request;
+            try {
+                request = mapper.readTree(line);
+            } catch (JsonProcessingException e) {
+                throw new IllegalArgumentException(
+                        "An evaluation input is not valid JSON: " + e.getOriginalMessage());
+            }
+            JsonNode id = request.get("id");
+            JsonNode input = request.get("input");
+            if (id == null || !id.isTextual() || input == null || !input.isTextual()) {
+                throw new IllegalArgumentException(
+                        "An evaluation input needs a text \"id\" and a text \"input\".");
+            }
+            String output;
+            if (input.asText().isBlank()) {
+                output = "The request is empty. Ask a question, or describe the files to find.";
+            } else {
+                Answer answer =
+                        findAnythingService.ask(input.asText(), conversation, err::println).join();
+                StringWriter text = new StringWriter();
+                Ask.printAnswer(new PrintWriter(text), answer);
+                output = text.toString().strip();
+            }
+            ObjectNode reply = mapper.createObjectNode();
+            reply.put("id", id.asText());
+            reply.put("output", output);
+            reply.put("telemetry_export_ok", false);
+            out.println(mapper.writeValueAsString(reply));
+            out.flush();
+            if (out.checkError()) {
+                throw new IOException("The evaluation runner closed standard output.");
+            }
+        }
         return 0;
     }
 

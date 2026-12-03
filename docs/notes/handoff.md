@@ -107,8 +107,29 @@ ownership."*
 
 ## Stage 3
 
-Stage 3 (due Dec 8) adds full tests and KUMA behaviour tests. KUMA needs Python 3.10+ and a thin
-adapter that runs `findany ask --json`. The user still needs to ask the professor about KUMA credits.
+Stage 3 is due **December 15, 2026**. The instructions are `local/Stage3-Instruction.pdf`, and the
+professor's KUMA template is `local/course-demo/` (start with its `READ-ME-FIRST.txt` and
+`KUMA-Guide.pdf`). The PDF says Codex is mandatory; the professor clarified that Claude Code is
+allowed, so the report's "Codex collaboration" section quotes Claude Code sessions instead.
+
+What it asks for: a `java -jar my-agent.jar --eval-session` entry point (JSON lines on stdin and
+stdout, one conversation per KUMA Case), a runnable JAR, the template's Docker image with our JAR
+and corpus, a local preflight run, deterministic tests with a coverage summary, a `requirement.md`
+agent profile with behavioural requirements BR-01…, ten official KUMA Cases with distinct run IDs,
+ten numbered analyses with Amar's own verdicts, improvements with a retest, and `stage3-report`
+(PDF or Word).
+
+Decided with Amar (2026-12-03):
+- KUMA: Amar has the account, an API key (in his password manager; he enters it in the terminal
+  himself) and **25 credits**. The cost of one Case isn't known yet; check it after the first run.
+- Model for the evaluation: OpenRouter with `anthropic/claude-haiku-5.5`, as in Stage 2.
+- Downloads are allowed when Stage 3 needs them (the KUMA pip package, container base images,
+  the Gradle Shadow plugin, OpenTelemetry, JaCoCo), but only once Amar says to start that step.
+  He doesn't want the template's calculator example run.
+- Amar approved the design changes Stage 3 needs (the `--eval-session` mode, the runnable JAR,
+  trace capture). Each is recorded in "State" when it's made.
+- The Strategy Group is chosen from `kuma strategies list` once the KUMA package is installed.
+- This machine has Podman, not Docker, and no Maven.
 
 Already in place for it:
 - `findany ask --json`
@@ -144,3 +165,22 @@ surprising.)*
     log entries, were removed once the report held their content; the per-session history that
     was in this file went with them. Git has all of it.
   - Next: Stage 3.
+
+- **2026-12-03 (Stage 3 starts, Claude Code, branch `stage3`):**
+  - Design change: the evaluation entry point.
+    - Original design: `CliApp` has subcommands only; `findany ask --json` answers one request
+      per process.
+    - Implemented change: a `--eval-session` option on `CliApp`. It opens the index, catches
+      up, starts one conversation, then reads JSON lines `{"id","input","otlp"}` from stdin
+      until EOF and answers each with `{"id","output","telemetry_export_ok":false}` on stdout.
+      The output is what `ask` prints (answer, sources, notices). Non-ASCII is escaped, an
+      empty input gets a fixed reply without the model, and an invalid line exits with code 1.
+    - Reason: KUMA's runner (`java_session.py`, which must stay unchanged) starts one process
+      per Case and talks to it this way.
+    - Impact: no change to the other commands. The `otlp` settings are ignored until trace
+      capture is added, so `telemetry_export_ok` is always false.
+  - Checked by hand with the real model on `testdata/corpus/`: two inputs in one session, both
+    answered with verified citations. Noticed: the follow-up's answer claimed the first answer
+    "was given without a search", though it searched; the model doesn't see the earlier turn's
+    tool calls. Possible KUMA finding.
+  - Next: the runnable JAR, then the Docker image and preflight.

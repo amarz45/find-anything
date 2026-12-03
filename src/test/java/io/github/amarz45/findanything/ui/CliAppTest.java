@@ -18,7 +18,9 @@ import io.github.amarz45.findanything.llm.Message;
 import io.github.amarz45.findanything.llm.ScriptedLlmClient;
 import io.github.amarz45.findanything.llm.ScriptedLlmClientFactory;
 import io.github.amarz45.findanything.llm.ToolCall;
+import java.io.BufferedReader;
 import java.io.PrintWriter;
+import java.io.StringReader;
 import java.io.StringWriter;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -268,12 +270,116 @@ class CliAppTest {
                 .isEqualTo("The model is unavailable: Can't reach OpenRouter.");
     }
 
+    @Test
+    void evalSessionAnswersEveryInputInOneConversation() throws Exception {
+        Path lecture = docs.resolve("lecture.pdf");
+        ScriptedLlmClient client =
+                new ScriptedLlmClient(
+                        calls("search", Map.of("query", "merge sort")),
+                        says(
+                                "It runs in O(n log n) time [1].\n\nCITATIONS:\n[1] file: "
+                                        + lecture
+                                        + "\npage: 2\nquote: Merge sort runs in O(n log n) time."),
+                        says("Quicksort is not in your files — only merge sort is."));
+        useModel(client);
+        run("folders", "add", docs.toString());
+
+        Run session =
+                runWithInput(
+                        """
+                        {"id":"1","input":"How fast is merge sort?","otlp":{}}
+
+                        {"id":"2","input":"And quicksort?","otlp":{}}
+                        """,
+                        "--eval-session");
+
+        assertThat(session.exitCode()).isZero();
+        List<String> lines = session.out().lines().toList();
+        assertThat(lines).hasSize(2);
+        ObjectMapper mapper = new ObjectMapper();
+        JsonNode first = mapper.readTree(lines.get(0));
+        assertThat(first.get("id").asText()).isEqualTo("1");
+        assertThat(first.get("output").asText())
+                .startsWith("It runs in O(n log n) time [1].")
+                .contains("[1] [✓] " + lecture + ", page 2 (verified)")
+                .doesNotContain("CITATIONS:");
+        assertThat(first.get("telemetry_export_ok").asBoolean()).isFalse();
+        JsonNode second = mapper.readTree(lines.get(1));
+        assertThat(second.get("id").asText()).isEqualTo("2");
+        assertThat(second.get("output").asText())
+                .isEqualTo("Quicksort is not in your files — only merge sort is.");
+        // Non-ASCII is escaped, so the line is plain ASCII whatever the console's encoding.
+        assertThat(lines.get(1)).contains("\\u2014").isASCII();
+        // The follow-up was sent with the first exchange: one conversation for the session.
+        assertThat(client.requests.get(2).messages())
+                .extracting(Message::content)
+                .contains("How fast is merge sort?")
+                .last()
+                .isEqualTo("And quicksort?");
+        // The agent's steps are diagnostics, on standard error only.
+        assertThat(session.err()).contains("Step 1: search(query=\"merge sort\")");
+    }
+
+    @Test
+    void evalSessionAnswersAnEmptyInputWithoutTheModel() throws Exception {
+        ScriptedLlmClient client = new ScriptedLlmClient(says("unused"));
+        useModel(client);
+
+        Run session =
+                runWithInput("{\"id\":\"7\",\"input\":\"  \",\"otlp\":{}}\n", "--eval-session");
+
+        assertThat(session.exitCode()).isZero();
+        JsonNode reply = new ObjectMapper().readTree(session.out());
+        assertThat(reply.get("id").asText()).isEqualTo("7");
+        assertThat(reply.get("output").asText()).startsWith("The request is empty.");
+        assertThat(client.requests).isEmpty();
+    }
+
+    @Test
+    void evalSessionFailsOnAnInvalidInputLine() {
+        run("folders", "add", docs.toString());
+
+        Run notJson = runWithInput("not json\n", "--eval-session");
+        assertThat(notJson.exitCode()).isEqualTo(1);
+        assertThat(notJson.out()).isEmpty();
+        assertThat(notJson.err()).contains("An evaluation input is not valid JSON");
+
+        Run noId = runWithInput("{\"input\":\"merge sort\"}\n", "--eval-session");
+        assertThat(noId.exitCode()).isEqualTo(1);
+        assertThat(noId.out()).isEmpty();
+        assertThat(noId.err()).contains("needs a text \"id\" and a text \"input\"");
+    }
+
+    @Test
+    void evalSessionWithNoInputEndsCleanly() {
+        Run empty = runWithInput("", "--eval-session");
+        assertThat(empty.exitCode()).isZero();
+        assertThat(empty.out()).isEmpty();
+    }
+
     record Run(int exitCode, String out, String err) {}
 
     Run run(String... args) {
         StringWriter out = new StringWriter();
         StringWriter err = new StringWriter();
         int code = app.run(args, new PrintWriter(out, true), new PrintWriter(err, true));
+        return new Run(code, out.toString(), err.toString());
+    }
+
+    /**
+     * As {@link #run(String...)}, with this text on standard input, through a new {@code CliApp} on
+     * the same service, as each evaluation session is a process of its own.
+     */
+    Run runWithInput(String input, String... args) {
+        StringWriter out = new StringWriter();
+        StringWriter err = new StringWriter();
+        int code =
+                new CliApp(service)
+                        .run(
+                                args,
+                                new BufferedReader(new StringReader(input)),
+                                new PrintWriter(out, true),
+                                new PrintWriter(err, true));
         return new Run(code, out.toString(), err.toString());
     }
 
