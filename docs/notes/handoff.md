@@ -183,4 +183,29 @@ surprising.)*
     answered with verified citations. Noticed: the follow-up's answer claimed the first answer
     "was given without a search", though it searched; the model doesn't see the earlier turn's
     tool calls. Possible KUMA finding.
-  - Next: the runnable JAR, then the Docker image and preflight.
+  - Design change: the runnable JAR.
+    - Original design: the app is distributed as the `installDist` launcher (a script and a
+      `lib/` folder of jars).
+    - Implemented change: the Gradle Shadow plugin (9.6.1) also builds
+      `build/libs/findany.jar` (276 MB), runnable with `java -jar`. Its manifest names `CliApp`
+      and sets `Multi-Release` and `Enable-Native-Access`. Duplicate files are merged:
+      `META-INF/services/*`, Tika's `META-INF/tika/*.idx` lists, licences and notices.
+      `commons-logging` is left out, since `jcl-over-slf4j` has the same classes and comes first
+      on the launcher's class path.
+    - Reason: KUMA's runner starts the agent as `java -jar my-agent.jar --eval-session`.
+    - Impact: none on the launcher. Checked: indexing `testdata/corpus/` with the jar and with
+      the launcher gives the same 20 files with the same statuses, and an eval session through
+      the jar answers with the real model. Every service and `.idx` file in the jar has the same
+      entries as the separate jars, and no entry name appears twice.
+  - Defect found while building the jar, not yet fixed:
+    - What found it: the first jar kept only one copy of each of Tika's `META-INF/tika/*.idx`
+      lists, so the forked parser failed to start ("Unrecognized parse-context entry
+      'timeout-limits'").
+    - Symptom: `findany folders add` printed the error, then waited forever. The thread dump
+      showed `catchUp()` polling and no `findany-indexer` thread: the worker had died, and
+      nothing reported it.
+    - Cause: not established yet. `Indexer.runLoop()` catches only `InterruptedException`, so an
+      unexpected exception from extraction ends the thread, and `getIndexStatus()` keeps
+      reporting pending work.
+    - Fix: next piece.
+  - Next: fix the dead-worker hang, then the Docker image and preflight.
