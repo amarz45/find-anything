@@ -37,6 +37,7 @@ import java.util.stream.Stream;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.io.TempDir;
 
 class CliAppTest {
@@ -454,6 +455,38 @@ class CliAppTest {
                 .contains("No results.");
         // The option holds for that one search only.
         assertThat(run("search", "teeth", "checkup").out()).contains("dentist.txt");
+    }
+
+    @Test
+    @Timeout(60) // before the fix, the command waited forever for the dead worker
+    void aCommandEndsWithAnErrorWhenTheIndexingWorkerStops() throws Exception {
+        service.close();
+        service =
+                service(
+                        home.resolve("app"),
+                        new ScriptedLlmClientFactory(
+                                new ScriptedLlmClient(new LlmResponse("OK", List.of()))),
+                        new io.github.amarz45.findanything.embedding.EmbeddingModel() {
+                            @Override
+                            public List<float[]> embed(List<String> texts) {
+                                throw new IllegalStateException("a bug in the embedding library");
+                            }
+
+                            @Override
+                            public int getDimension() {
+                                return io.github.amarz45.findanything.embedding
+                                        .ScriptedEmbeddingModel.DIMENSION;
+                            }
+                        });
+        app = new CliApp(service);
+
+        Run add = run("folders", "add", docs.toString());
+
+        assertThat(add.exitCode()).isEqualTo(1);
+        assertThat(add.err())
+                .contains(
+                        "findany: The indexing worker stopped after an error (see above); the"
+                                + " index may be out of date.");
     }
 
     @Test

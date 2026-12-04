@@ -186,6 +186,14 @@ Amar may change these later; undecided.
 
 ## GUI
 
+- **Say when the indexing worker has stopped after an error.** Since 2026-12-03 the worker
+  reports `STOPPED` when an unexpected error outside one file's extraction (a commit, a refresh,
+  an embedding batch) ends it, and the CLI then exits with an error instead of waiting forever.
+  `MainWindow.showStatus()` still shows `STOPPED` as "Stopping…", so a GUI user would see that
+  message indefinitely and indexing would quietly stop. A better version would show an error in
+  the status bar (the worker has stopped, the index may be out of date, restart the app), in the
+  error bar's wording. Small, and no design change beyond the one recorded on 2026-12-03 in
+  `docs/notes/handoff.md`.
 - **Render the answer's Markdown.** Models write their answers in Markdown (headings, `**bold**`,
   bullet lists, numbered lists, code spans), and `DetailPane.showAnswer()` shows that text as it
   is, so the marks appear literally in the pane (seen by Amar on 2026-11-07 with a tax question

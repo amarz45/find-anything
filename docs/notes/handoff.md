@@ -197,15 +197,38 @@ surprising.)*
       the launcher gives the same 20 files with the same statuses, and an eval session through
       the jar answers with the real model. Every service and `.idx` file in the jar has the same
       entries as the separate jars, and no entry name appears twice.
-  - Defect found while building the jar, not yet fixed:
-    - What found it: the first jar kept only one copy of each of Tika's `META-INF/tika/*.idx`
-      lists, so the forked parser failed to start ("Unrecognized parse-context entry
-      'timeout-limits'").
-    - Symptom: `findany folders add` printed the error, then waited forever. The thread dump
-      showed `catchUp()` polling and no `findany-indexer` thread: the worker had died, and
-      nothing reported it.
-    - Cause: not established yet. `Indexer.runLoop()` catches only `InterruptedException`, so an
-      unexpected exception from extraction ends the thread, and `getIndexStatus()` keeps
-      reporting pending work.
-    - Fix: next piece.
-  - Next: fix the dead-worker hang, then the Docker image and preflight.
+  - Defect: the CLI hung forever after the indexing worker died.
+    - What found it: the first version of the runnable jar. It kept only one copy of each
+      duplicated library file. Among them, Lucene's `META-INF/services/...PostingsFormat` lost
+      `Lucene104`, so the index could be written but not read back. (The same jar also lost
+      Tika's lists, so the forked parser failed to start; that error was handled correctly, with
+      each file marked failed.)
+    - Symptom: `findany folders add` never returned. The thread dump showed `catchUp()` polling
+      and no `findany-indexer` thread.
+    - Cause, reproduced by rebuilding that jar in a scratch worktree:
+      - `SearchIndex.commit()`'s refresh threw `IllegalArgumentException` ("PostingsFormat with
+        name 'Lucene104' does not exist").
+      - `Indexer.commitIfNeeded()` catches only `IOException`, and `runLoop()` only
+        `InterruptedException`, so the exception ended the worker's loop.
+      - `runLoop()`'s `finally` called `commitIfNeeded()` again, which threw again. That hid the
+        first exception and skipped `state = STOPPED`, so the state stayed `STOPPING`.
+      - `catchUp()` waits for `isUpToDate()` and never checked whether the worker was alive.
+    - Fix:
+      - A runtime exception while extracting one file marks that file failed, and the worker
+        carries on.
+      - Any other runtime exception is logged with its stack trace and stops the worker, which
+        always reaches `STOPPED`, even if the commit while stopping fails too.
+      - `getStatus()`'s counts log runtime errors as they did I/O errors.
+      - `catchUp()` ends the command with "The indexing worker stopped after an error (see
+        above); the index may be out of date." and exit code 1.
+      - New tests: `IndexerTest.anUnexpectedErrorWhileExtractingMarksOnlyThatFileFailed`,
+        `IndexerTest.anUnexpectedErrorOutsideAFileStopsTheWorkerAndReportsStopped` and
+        `CliAppTest.aCommandEndsWithAnErrorWhenTheIndexingWorkerStops` (the first and last fail
+        on the old code).
+      - The double failure in `finally` can't be unit-tested without faking `SearchIndex`. It
+        was checked with the broken jar instead: the original error and the failed commit are
+        logged, and the command exits with code 1 in seconds.
+    - Design change (approved by Amar): SM01 gains a transition from any working state to
+      Stopped on an unexpected error, and CLI commands that wait for the index fail when it
+      happens. The GUI still shows `STOPPED` as "Stopping…" (in `TODO.md`).
+  - Next: the Docker image and preflight.

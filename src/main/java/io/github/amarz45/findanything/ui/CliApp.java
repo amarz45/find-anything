@@ -377,12 +377,24 @@ public final class CliApp implements Callable<Integer> {
         return mode;
     }
 
-    /** Waits until the index has caught up, showing progress when it takes more than a moment. */
+    /**
+     * Waits until the index has caught up, showing progress when it takes more than a moment. Fails
+     * if the indexing worker stopped instead, so a command never waits for a worker that is gone.
+     */
     private void catchUp(PrintWriter err) throws InterruptedException {
         long started = System.nanoTime();
         String lastShown = null;
         IndexStatus status;
         while (!(status = findAnythingService.getIndexStatus()).isUpToDate()) {
+            if (status.state() == IndexerState.STOPPED) {
+                // The worker only stops this early after an unexpected error, which it logged.
+                if (lastShown != null) {
+                    err.println();
+                }
+                throw new IllegalStateException(
+                        "The indexing worker stopped after an error (see above); the index may be"
+                                + " out of date.");
+            }
             // After the files are indexed, their passages are embedded (F05); a CLI process waits
             // for that too, because it ends with its command.
             String progress;

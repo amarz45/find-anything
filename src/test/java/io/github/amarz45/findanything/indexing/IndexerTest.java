@@ -4,11 +4,14 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import io.github.amarz45.findanything.config.ExclusionRule;
 import io.github.amarz45.findanything.config.IndexConfig;
+import io.github.amarz45.findanything.embedding.EmbeddingModel;
+import io.github.amarz45.findanything.embedding.ScriptedEmbeddingModel;
 import io.github.amarz45.findanything.storage.Chunk;
 import io.github.amarz45.findanything.storage.ExtractionStatus;
 import io.github.amarz45.findanything.storage.IndexedFile;
 import io.github.amarz45.findanything.storage.SearchFilters;
 import io.github.amarz45.findanything.storage.SearchIndex;
+import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.FileTime;
@@ -172,6 +175,71 @@ class IndexerTest {
         await(() -> notifications.stream().anyMatch(IndexStatus::isUpToDate));
         assertThat(notifications.get(notifications.size() - 1).isUpToDate()).isTrue();
         assertThat(index.getFile(lease)).isEmpty();
+    }
+
+    /** Replaces the started worker with one that uses this extractor and embedding model. */
+    void restartWith(TextExtractor extractor, EmbeddingModel embeddingModel) throws Exception {
+        indexer.stop();
+        indexer = new Indexer(config, queue, extractor, new Chunker(200), index, embeddingModel);
+        indexer.addStatusListener(notifications::add);
+        indexer.start();
+    }
+
+    @Test
+    void anUnexpectedErrorWhileExtractingMarksOnlyThatFileFailed() throws Exception {
+        Files.writeString(docs.resolve("bug.txt"), "This file trips a bug in a library.");
+        ScriptedExtractor scripted = new ScriptedExtractor();
+        restartWith(
+                new TextExtractor() {
+                    @Override
+                    public ExtractedDocument extract(Path file)
+                            throws UnsupportedFormatException, IOException, ExtractionException {
+                        if (file.getFileName().toString().equals("bug.txt")) {
+                            throw new IllegalStateException("a bug in a library");
+                        }
+                        return scripted.extract(file);
+                    }
+
+                    @Override
+                    public void close() {}
+                },
+                model);
+
+        rescanAndWait();
+
+        assertThat(index.getFile(docs.resolve("bug.txt")).orElseThrow().extractionStatus())
+                .isEqualTo(ExtractionStatus.FAILED);
+        // The worker carried on with the other files.
+        assertThat(index.getFile(docs.resolve("lease.pdf")).orElseThrow().extractionStatus())
+                .isEqualTo(ExtractionStatus.OK);
+        assertThat(indexer.getStatus().state()).isEqualTo(IndexerState.IDLE);
+    }
+
+    @Test
+    void anUnexpectedErrorOutsideAFileStopsTheWorkerAndReportsStopped() throws Exception {
+        restartWith(
+                new ScriptedExtractor(),
+                new EmbeddingModel() {
+                    @Override
+                    public List<float[]> embed(List<String> texts) {
+                        throw new IllegalStateException("a bug in the embedding library");
+                    }
+
+                    @Override
+                    public int getDimension() {
+                        return ScriptedEmbeddingModel.DIMENSION;
+                    }
+                });
+
+        indexer.requestUpdate(docs);
+
+        // The worker reports STOPPED, which tells the CLI to stop waiting. (When the commit while
+        // stopping also fails, as Lucene's did in the defect this guards against, STOPPED is still
+        // reached; SearchIndex can't be made to fail here, so that was checked by hand.)
+        await(() -> indexer.getStatus().state() == IndexerState.STOPPED);
+        assertThat(notifications.getLast().state()).isEqualTo(IndexerState.STOPPED);
+        // What phase 1 indexed before the error was committed while stopping.
+        assertThat(index.getFile(docs.resolve("lease.pdf"))).isPresent();
     }
 
     @Test
