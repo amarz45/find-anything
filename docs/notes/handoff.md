@@ -304,4 +304,12 @@ surprising.)*
       entry under it. Availability is also only checked at startup (`setAvailable()` is never
       called), so a folder that disappears while the GUI watches it is likely treated the same
       way; not checked.
-    - Fix: not made yet.
+    - Fix: `FindAnythingService.addExclusion()` and `removeExclusion()` queue rescans through
+      `rescanIfAvailable()`, which skips an unavailable folder, as startup does. The folder is
+      rescanned, with the rules as they are then, at the first start that finds it again.
+      Test: `CliAppTest.anUnavailableFolderKeepsItsEntriesWhenTheExclusionsChange` (fails on the
+      old code: 4 files left of 5).
+    - Not fixed, same cause: `findany index rebuild` drops every search folder's entries,
+      unavailable ones included, and can't index them again until the drive returns; and a
+      folder that disappears while the GUI is open is probably still treated as deleted (not
+      checked, since availability is only set at startup).

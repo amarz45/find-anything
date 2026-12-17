@@ -747,6 +747,44 @@ class CliAppTest {
         // A search folder that is gone when the app starts is listed as unavailable.
         Files.delete(other.resolve("plan.txt"));
         Files.delete(other);
+        restart();
+        assertThat(run("folders", "list").out()).contains(other + "  (unavailable)");
+    }
+
+    @Test
+    void anUnavailableFolderKeepsItsEntriesWhenTheExclusionsChange() throws Exception {
+        Path drive = home.resolve("drive");
+        Files.createDirectories(drive);
+        Files.writeString(drive.resolve("plan.txt"), "A plan for the spring.");
+        run("folders", "add", docs.toString());
+        run("folders", "add", drive.toString());
+        assertThat(run("index", "status").out()).contains("Files: 5 indexed");
+
+        // The drive is unplugged, and the app is started again.
+        Path unplugged = home.resolve("unplugged");
+        Files.move(drive, unplugged);
+        restart();
+        assertThat(run("folders", "list").out()).contains(drive + "  (unavailable)");
+
+        // Every way of changing the exclusions rescans folders; none may take the drive's
+        // files for deleted ones. (Before the fix, the first one removed them.)
+        assertThat(run("exclude", "add", "*.tmp").exitCode()).isZero();
+        assertThat(run("exclude", "remove", "*.tmp").exitCode()).isZero();
+        assertThat(run("exclude", "add", "*.log", "--folder", drive.toString()).exitCode())
+                .isZero();
+        assertThat(run("exclude", "remove", "*.log", "--folder", drive.toString()).exitCode())
+                .isZero();
+        assertThat(run("index", "status").out()).contains("Files: 5 indexed");
+
+        // Plugged in again: the next start finds the drive and its files are still there.
+        Files.move(unplugged, drive);
+        restart();
+        assertThat(run("folders", "list").out()).doesNotContain("(unavailable)");
+        assertThat(run("search", "--keyword-only", "spring").out()).contains("plan.txt");
+    }
+
+    /** Closes the service and starts a new one on the same data folder, as a new process would. */
+    void restart() throws Exception {
         service.close();
         service =
                 service(
@@ -754,7 +792,6 @@ class CliAppTest {
                         new ScriptedLlmClientFactory(
                                 new ScriptedLlmClient(new LlmResponse("OK", List.of()))));
         app = new CliApp(service);
-        assertThat(run("folders", "list").out()).contains(other + "  (unavailable)");
     }
 
     @Test

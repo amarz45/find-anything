@@ -367,11 +367,23 @@ public final class FindAnythingService implements AutoCloseable {
         if (folder == null) {
             indexConfig.addGlobalRule(rule);
             settingsStore.saveIndexConfig(indexConfig);
-            indexConfig.getSearchFolders().forEach(f -> indexer.requestUpdate(f.getPath()));
+            indexConfig.getSearchFolders().forEach(this::rescanIfAvailable);
         } else {
             SearchFolder searchFolder = requireFolder(folder);
             searchFolder.addRule(rule);
             settingsStore.saveIndexConfig(indexConfig);
+            rescanIfAvailable(searchFolder);
+        }
+    }
+
+    /**
+     * Queues a rescan of a search folder, unless it is unavailable (deleted, or its drive is gone).
+     * The indexer would take a missing folder for a deleted one and remove its entries; an
+     * unavailable folder keeps them, hidden from searches, and is rescanned, with the rules as they
+     * are then, at the first start that finds it again.
+     */
+    private void rescanIfAvailable(SearchFolder searchFolder) {
+        if (searchFolder.isAvailable()) {
             indexer.requestUpdate(searchFolder.getPath());
         }
     }
@@ -385,20 +397,19 @@ public final class FindAnythingService implements AutoCloseable {
             throws InvalidPatternException, IOException {
         requireWriter();
         ExclusionRule rule = ExclusionRule.parse(pattern);
-        boolean removed;
-        if (folder == null) {
-            removed = indexConfig.removeGlobalRule(rule);
-        } else {
-            removed = requireFolder(folder).removeRule(rule);
-        }
+        SearchFolder searchFolder = folder == null ? null : requireFolder(folder);
+        boolean removed =
+                searchFolder == null
+                        ? indexConfig.removeGlobalRule(rule)
+                        : searchFolder.removeRule(rule);
         if (!removed) {
             throw new IllegalArgumentException("There is no exclusion \"" + pattern + "\".");
         }
         settingsStore.saveIndexConfig(indexConfig);
-        if (folder == null) {
-            indexConfig.getSearchFolders().forEach(f -> indexer.requestUpdate(f.getPath()));
+        if (searchFolder == null) {
+            indexConfig.getSearchFolders().forEach(this::rescanIfAvailable);
         } else {
-            indexer.requestUpdate(folder);
+            rescanIfAvailable(searchFolder);
         }
     }
 
