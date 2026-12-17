@@ -3,11 +3,14 @@ package io.github.amarz45.findanything.indexing;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.io.Writer;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 /** Runs the real forked parser on the test corpus; the facts come from testdata/FACTS.md. */
 class IsolatedTextExtractorTest {
@@ -50,6 +53,31 @@ class IsolatedTextExtractorTest {
                 extractor.extract(CORPUS.resolve("school/coop-info-session-fall-2025.pptx"));
         assertThat(coop.pages().get(3)).contains("November 3, 2025");
         assertThat(coop.pages().get(4)).contains("résumé");
+    }
+
+    @Test
+    void aFileLongerThanTheWriteLimitIsTruncatedNotRejected(@TempDir Path folder) throws Exception {
+        // Lines of 100 characters until the text is 10% over the limit.
+        Path huge = folder.resolve("huge.txt");
+        String line = "x".repeat(99) + "\n";
+        int lines = IsolatedTextExtractor.WRITE_LIMIT_CHARS / line.length() * 11 / 10;
+        try (Writer out = Files.newBufferedWriter(huge)) {
+            out.write("BEGINNING\n");
+            for (int i = 0; i < lines; i++) {
+                out.write(line);
+            }
+            out.write("END\n");
+        }
+
+        ExtractedDocument document = extractor.extract(huge);
+
+        assertThat(document.truncated()).isTrue();
+        String text = String.join("", document.pages());
+        assertThat(text).startsWith("BEGINNING").doesNotContain("END");
+        assertThat(text.length())
+                .isBetween(
+                        IsolatedTextExtractor.WRITE_LIMIT_CHARS * 9 / 10,
+                        IsolatedTextExtractor.WRITE_LIMIT_CHARS);
     }
 
     @Test

@@ -141,6 +141,66 @@ class IndexerTest {
     }
 
     @Test
+    void anEditThatKeepsTheSizeIsFoundByTheModificationTime() throws Exception {
+        rescanAndWait();
+        Path notes = docs.resolve("sub/notes.txt");
+        IndexedFile before = index.getFile(notes).orElseThrow();
+        // Same number of bytes as "Dentist appointment on March 4.": only the time tells.
+        Files.writeString(notes, "Dentist appointment on March 9.");
+        assertThat(Files.size(notes)).isEqualTo(before.sizeBytes());
+        Files.setLastModifiedTime(notes, FileTime.from(before.modifiedTime().plusSeconds(90)));
+
+        rescanAndWait();
+
+        assertThat(index.getChunks(notes))
+                .extracting(Chunk::text)
+                .containsExactly("Dentist appointment on March 9.");
+        assertThat(index.getFile(notes).orElseThrow().modifiedTime())
+                .isEqualTo(before.modifiedTime().plusSeconds(90));
+    }
+
+    @Test
+    void symbolicLinksAreNeverFollowedOrIndexed() throws Exception {
+        // Links inside the search folder to a file and to a folder outside it.
+        Path outside = home.resolve("outside");
+        Files.createDirectories(outside.resolve("folder"));
+        Files.writeString(outside.resolve("secret.txt"), "Text outside the search folder.");
+        Files.writeString(outside.resolve("folder/inner.txt"), "Text in a linked folder.");
+        Path fileLink =
+                Files.createSymbolicLink(docs.resolve("link.txt"), outside.resolve("secret.txt"));
+        Path folderLink =
+                Files.createSymbolicLink(docs.resolve("linked"), outside.resolve("folder"));
+
+        rescanAndWait();
+
+        assertThat(index.getFile(fileLink)).isEmpty();
+        assertThat(index.getFile(folderLink.resolve("inner.txt"))).isEmpty();
+        assertThat(index.keywordSearch("outside", SearchFilters.NONE, 5)).isEmpty();
+        assertThat(index.keywordSearch("linked", SearchFilters.NONE, 5)).isEmpty();
+        // The real files beside them are indexed as usual.
+        assertThat(index.getFile(docs.resolve("lease.pdf"))).isPresent();
+
+        // A link offered directly, as the file watcher might, is not indexed either.
+        indexer.requestUpdate(fileLink);
+        await(() -> indexer.getStatus().isUpToDate());
+        assertThat(index.getFile(fileLink)).isEmpty();
+    }
+
+    @Test
+    void aFileThatHitsTheExtractionLimitIsIndexedAsPartial() throws Exception {
+        Files.writeString(docs.resolve("huge-log.txt"), "The first ten million characters.");
+
+        rescanAndWait();
+
+        IndexedFile huge = index.getFile(docs.resolve("huge-log.txt")).orElseThrow();
+        assertThat(huge.extractionStatus()).isEqualTo(ExtractionStatus.PARTIAL);
+        // What was extracted is still searchable.
+        assertThat(index.keywordSearch("million", SearchFilters.NONE, 5))
+                .extracting(hit -> hit.file().path())
+                .containsExactly(docs.resolve("huge-log.txt"));
+    }
+
+    @Test
     void aDeletedFileRequestedDirectlyIsRemoved() throws Exception {
         rescanAndWait();
         Path lease = docs.resolve("lease.pdf");
