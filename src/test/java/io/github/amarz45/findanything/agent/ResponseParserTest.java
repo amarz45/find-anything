@@ -103,6 +103,39 @@ class ResponseParserTest {
     }
 
     @Test
+    void readsEntriesSeparatedByBlankLinesAndEndsAQuoteAtABlankLine() throws Exception {
+        // Models often put a blank line between entries, and the number alone on its line.
+        Answer answer =
+                parse(
+                        """
+                        The rent is $1,850 [1], and the lease can be renewed [2].
+
+                        CITATIONS:
+
+                        [1]
+                        file: %s
+                        page: 1
+                        quote: Monthly rent: $1,850, due on the first day
+                        of each month.
+
+                        This line follows a blank line, so it isn't part of the quote.
+
+                        [2] file: %s
+                        quote: Renew the lease in the spring.
+                        """
+                                .formatted(LEASE, NOTES));
+        assertThat(answer.text())
+                .isEqualTo("The rent is $1,850 [1], and the lease can be renewed [2].");
+        assertThat(answer.citations())
+                .containsExactly(
+                        new Citation(
+                                LEASE,
+                                1,
+                                "Monthly rent: $1,850, due on the first day of each month."),
+                        new Citation(NOTES, 0, "Renew the lease in the spring."));
+    }
+
+    @Test
     void keepsACitationWithoutAQuoteForTheVerifierToReject() throws Exception {
         Answer answer = parse("See the file [1].\nCITATIONS:\n[1] file: " + LEASE);
         assertThat(answer.citations()).containsExactly(new Citation(LEASE, 0, ""));
