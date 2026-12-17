@@ -263,6 +263,72 @@ class SearchToolTest {
                                 + " \"printed\".");
     }
 
+    /**
+     * Indexes three files that match "resume" strongly and a fourth with this passage, searches,
+     * and returns the tool's whole result.
+     */
+    String searchWithAFourthEntry(String passage) throws Exception {
+        LocalDate date = LocalDate.of(2025, 5, 1);
+        for (int i = 1; i <= 3; i++) {
+            index.put(
+                    file(ROOT.resolve("cv-" + i + ".txt"), date, ExtractionStatus.OK),
+                    List.of(new Chunk(0, 0, "Résumé, résumé, résumé " + i + ".", none())));
+        }
+        Path fourth = ROOT.resolve("handout.txt");
+        index.put(
+                file(fourth, date, ExtractionStatus.OK), List.of(new Chunk(0, 0, passage, none())));
+        index.commit();
+        ToolResult result = search(Map.of("query", "resume"));
+        assertThat(result.sourceFiles()).hasSize(4).last().isEqualTo(fourth);
+        return result.content();
+    }
+
+    /** As {@link #searchWithAFourthEntry}, returning the part the fourth entry gives instead. */
+    String partGivenForTheFourthEntry(String passage) throws Exception {
+        String content = searchWithAFourthEntry(passage);
+        assertThat(content).contains("\n   Part of the best passage:\n");
+        return content.substring(content.lastIndexOf('\n') + 1);
+    }
+
+    /**
+     * What makes a part quotable: without its ellipses, it is one unbroken stretch of the passage
+     * with each run of whitespace as one space. Nothing is left out in the middle.
+     */
+    static void assertIsOneStretchOf(String part, String passage) {
+        String inner = part.replaceAll("^…|…$", "");
+        assertThat(passage.strip().replaceAll("\\s+", " ")).contains(inner);
+        assertThat(inner.length()).isLessThanOrEqualTo(SearchTool.PART_CHARS);
+    }
+
+    @Test
+    void aPartNearThePassagesStartIsCutAtTheEndOnly() throws Exception {
+        String passage =
+                "Bring a printed résumé to the session."
+                        + " Filler words that say nothing.".repeat(20);
+        String part = partGivenForTheFourthEntry(passage);
+        assertThat(part).startsWith("Bring a printed résumé").endsWith("…");
+        assertIsOneStretchOf(part, passage);
+    }
+
+    @Test
+    void aPartNearThePassagesEndIsCutAtTheStartOnly() throws Exception {
+        String passage =
+                "Filler words that say nothing. ".repeat(20)
+                        + "Bring a printed résumé to the session.";
+        String part = partGivenForTheFourthEntry(passage);
+        assertThat(part).startsWith("…").endsWith("Bring a printed résumé to the session.");
+        assertIsOneStretchOf(part, passage);
+    }
+
+    @Test
+    void aPassageNoLongerThanAPartComesWholeWithItsLinesAfterTheFirstThreeEntries()
+            throws Exception {
+        String passage = "Co-op workshop\nBring a printed résumé.\n\nRoom 101";
+        assertThat(searchWithAFourthEntry(passage))
+                .endsWith("\n   Best passage:\n" + passage)
+                .doesNotContain("Part of the best passage");
+    }
+
     @Test
     void aLaterSearchOfTheRequestNamesTheEarlierSearchInPlaceOfAPassage() {
         ShownPassages shownPassages = new ShownPassages(file -> false);
