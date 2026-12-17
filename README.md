@@ -122,6 +122,7 @@ local backend, install [Ollama](https://ollama.com), run `ollama pull <model>` a
 ./gradlew run --args="--help"        # run the app with findany arguments
 ./gradlew run --args="gui"           # open the window
 ./gradlew installDist                # make the launcher: build/install/findany/bin/findany
+./gradlew test jacocoTestReport      # test coverage: build/reports/jacoco/test/html/index.html
 ```
 
 On Windows, use `gradlew.bat` in Command Prompt, or `.\gradlew` in PowerShell. `build` does not

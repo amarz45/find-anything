@@ -1,5 +1,6 @@
 plugins {
     application
+    jacoco
     alias(libs.plugins.spotless)
     alias(libs.plugins.shadow)
 }
@@ -146,6 +147,21 @@ tasks.test {
     testLogging {
         events("failed")
         exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
+    }
+}
+
+// Test coverage (Stage 3): `./gradlew test jacocoTestReport`, then open
+// build/reports/jacoco/test/html/index.html. Text extraction runs in Tika's child process, so
+// Tika's own code isn't measured; IsolatedTextExtractor, in the test process, is.
+jacoco {
+    toolVersion = libs.versions.jacoco.get()
+}
+
+tasks.jacocoTestReport {
+    dependsOn(tasks.test)
+    reports {
+        html.required = true // to read in a browser
+        xml.required = true // for the report's summary table
     }
 }
 
