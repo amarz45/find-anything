@@ -2,6 +2,7 @@ package io.github.amarz45.findanything.ui;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -12,25 +13,32 @@ import io.github.amarz45.findanything.core.FindAnythingService;
 import io.github.amarz45.findanything.indexing.ChangeQueue;
 import io.github.amarz45.findanything.indexing.Chunker;
 import io.github.amarz45.findanything.indexing.ScriptedExtractor;
+import io.github.amarz45.findanything.llm.LlmClient;
 import io.github.amarz45.findanything.llm.LlmException;
+import io.github.amarz45.findanything.llm.LlmRequest;
 import io.github.amarz45.findanything.llm.LlmResponse;
 import io.github.amarz45.findanything.llm.Message;
 import io.github.amarz45.findanything.llm.ScriptedLlmClient;
 import io.github.amarz45.findanything.llm.ScriptedLlmClientFactory;
 import io.github.amarz45.findanything.llm.ToolCall;
 import java.io.BufferedReader;
+import java.io.IOException;
 import java.io.PrintWriter;
 import java.io.StringReader;
 import java.io.StringWriter;
+import java.io.UncheckedIOException;
+import java.nio.file.FileSystems;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.FileTime;
+import java.nio.file.attribute.PosixFilePermissions;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.Executors;
 import java.util.function.Supplier;
 import java.util.stream.Stream;
@@ -644,6 +652,233 @@ class CliAppTest {
         assertThat(rebuild.out()).contains("Index up to date: 3 files");
         assertThat(run("folders", "remove", docs.toString()).out()).contains("Removed");
         assertThat(run("search").out()).contains("The index is empty");
+    }
+
+    @Test
+    void aCitedFileThatChangesWhileTheAgentAnswersIsMarkedChanged() throws Exception {
+        Path dentist = docs.resolve("dentist.txt");
+        String reply =
+                "It is on March 4 [1].\n\nCITATIONS:\n[1] file: "
+                        + dentist
+                        + "\nquote: Dentist appointment on March 4, 2026.";
+        // The user edits the file while the model is writing its answer.
+        LlmClient editedMeanwhile =
+                new LlmClient() {
+                    @Override
+                    public LlmResponse complete(LlmRequest request) throws LlmException {
+                        if (request.messages().stream()
+                                .noneMatch(m -> m.role() == Message.Role.TOOL)) {
+                            return calls("search", Map.of("query", "dentist"));
+                        }
+                        try {
+                            Files.writeString(
+                                    dentist, "Dentist appointment moved to April 9, 2026.");
+                        } catch (IOException e) {
+                            throw new UncheckedIOException(e);
+                        }
+                        return says(reply);
+                    }
+
+                    @Override
+                    public boolean testConnection() {
+                        return true;
+                    }
+                };
+        service.close();
+        service = service(home.resolve("app"), new ScriptedLlmClientFactory(editedMeanwhile));
+        app = new CliApp(service);
+        run("folders", "add", docs.toString());
+
+        Run ask = run("ask", "When is my dentist appointment?");
+
+        assertThat(ask.exitCode()).isZero();
+        assertThat(ask.out())
+                .contains(
+                        "[1] [?] "
+                                + dentist
+                                + " (unverified: the file has changed since it was indexed)")
+                .contains("1 of 1 citation could not be verified.");
+
+        // The same in JSON, where a citation without a page has "page": null.
+        Files.writeString(dentist, "Dentist appointment on March 4, 2026.");
+        JsonNode json = new ObjectMapper().readTree(run("ask", "--json", "When?").out());
+        JsonNode citation = json.get("citations").get(0);
+        assertThat(citation.get("status").asText()).isEqualTo("source_changed");
+        assertThat(citation.get("page").isNull()).isTrue();
+    }
+
+    @Test
+    void foldersPauseResumeAndListShowEachFoldersState() throws Exception {
+        Path other = home.resolve("other");
+        Files.createDirectories(other);
+        Files.writeString(other.resolve("plan.txt"), "A plan for the spring.");
+        run("folders", "add", docs.toString());
+        run("folders", "add", other.toString());
+        assertThat(run("exclude", "add", "*.tmp", "--folder", docs.toString()).exitCode()).isZero();
+        assertThat(run("policy", "local-only", other.toString()).exitCode()).isZero();
+
+        Run pause = run("folders", "pause", docs.toString());
+        assertThat(pause.exitCode()).isZero();
+        assertThat(pause.out()).isEqualTo("Paused " + docs + "\n");
+        assertThat(run("folders", "list").out())
+                .contains(docs + "  (paused)  excludes: *.tmp\n")
+                .contains(other + "  (local model only)\n");
+        // A paused folder's files stay indexed but are left out of searches.
+        assertThat(run("search", "merge", "sort").out()).doesNotContain("lecture.pdf");
+
+        Run resume = run("folders", "resume", docs.toString());
+        assertThat(resume.exitCode()).isZero();
+        assertThat(resume.out()).isEqualTo("Resumed " + docs + "\n");
+        assertThat(run("search", "merge", "sort").out()).contains("lecture.pdf");
+
+        Run remove = run("exclude", "remove", "*.tmp", "--folder", docs.toString());
+        assertThat(remove.exitCode()).isZero();
+        assertThat(remove.out()).contains("No longer excluding *.tmp");
+        assertThat(run("folders", "list").out()).contains(docs + "\n").doesNotContain("excludes:");
+
+        // Errors name what was wrong.
+        Run notSearched = run("folders", "pause", home.resolve("elsewhere").toString());
+        assertThat(notSearched.exitCode()).isEqualTo(1);
+        assertThat(notSearched.err()).contains("is not a search folder.");
+        Run noRule = run("exclude", "remove", "*.log");
+        assertThat(noRule.exitCode()).isEqualTo(1);
+        assertThat(noRule.err()).contains("There is no exclusion \"*.log\".");
+
+        // A search folder that is gone when the app starts is listed as unavailable.
+        Files.delete(other.resolve("plan.txt"));
+        Files.delete(other);
+        service.close();
+        service =
+                service(
+                        home.resolve("app"),
+                        new ScriptedLlmClientFactory(
+                                new ScriptedLlmClient(new LlmResponse("OK", List.of()))));
+        app = new CliApp(service);
+        assertThat(run("folders", "list").out()).contains(other + "  (unavailable)");
+    }
+
+    @Test
+    void aSecondProcessSaysItIsReadOnlyAndRefusesChanges() throws Exception {
+        run("folders", "add", docs.toString()); // this process now owns the index
+        try (FindAnythingService second =
+                service(
+                        home.resolve("app"),
+                        new ScriptedLlmClientFactory(
+                                new ScriptedLlmClient(new LlmResponse("OK", List.of()))))) {
+            CliApp secondApp = new CliApp(second);
+            StringWriter out = new StringWriter();
+            StringWriter err = new StringWriter();
+            int code =
+                    secondApp.run(
+                            new String[] {"search", "merge", "sort"},
+                            new PrintWriter(out, true),
+                            new PrintWriter(err, true));
+
+            assertThat(code).isZero();
+            assertThat(err.toString())
+                    .contains(
+                            "Note: another Find Anything process is updating the index; this one"
+                                    + " is read-only.");
+            // It still searches the index the first process wrote.
+            assertThat(out.toString()).contains("lecture.pdf");
+
+            StringWriter refusal = new StringWriter();
+            int pause =
+                    secondApp.run(
+                            new String[] {"folders", "pause", docs.toString()},
+                            new PrintWriter(new StringWriter(), true),
+                            new PrintWriter(refusal, true));
+            assertThat(pause).isEqualTo(1);
+            assertThat(refusal.toString())
+                    .contains(
+                            "Another Find Anything process is managing the index; this one is"
+                                    + " read-only.");
+        }
+    }
+
+    @Test
+    void searchSaysWhenAFileIsPartlyIndexedOrHasNoText() throws Exception {
+        // The scripted extractor truncates a file named "huge…"; an empty file has no text.
+        Files.writeString(docs.resolve("huge-notes.txt"), "Notes on the spring budget.");
+        Files.writeString(docs.resolve("blank-form.txt"), "");
+        run("folders", "add", docs.toString());
+
+        assertThat(run("search", "--keyword-only", "budget").out())
+                .contains("huge-notes.txt")
+                .contains(", modified ")
+                .contains(" (partially indexed)");
+        assertThat(run("search", "--keyword-only", "blank").out())
+                .contains("blank-form.txt")
+                .contains(" (no extractable text)");
+    }
+
+    @Test
+    void foldersAddSaysWhenThePathIsAFileOrUnreadable() throws Exception {
+        Run file = run("folders", "add", docs.resolve("dentist.txt").toString());
+        assertThat(file.exitCode()).isEqualTo(1);
+        assertThat(file.err()).contains("findany: Not a folder: " + docs.resolve("dentist.txt"));
+
+        // Unreadable folders exist only where files have POSIX permissions (not on Windows).
+        Path locked = home.resolve("locked");
+        Files.createDirectories(locked);
+        assumeTrue(FileSystems.getDefault().supportedFileAttributeViews().contains("posix"));
+        Files.setPosixFilePermissions(locked, Set.of());
+        try {
+            assumeTrue(!Files.isReadable(locked), "running as root, which can read anything");
+            Run unreadable = run("folders", "add", locked.toString());
+            assertThat(unreadable.exitCode()).isEqualTo(1);
+            assertThat(unreadable.err()).contains("findany: Can't read " + locked);
+        } finally {
+            Files.setPosixFilePermissions(locked, PosixFilePermissions.fromString("rwx------"));
+        }
+    }
+
+    @Test
+    void modelSetSavesNothingWhenTheBackendAnswersNothing() throws Exception {
+        Path appData = home.resolve("silent");
+        LlmClient silent =
+                new LlmClient() {
+                    @Override
+                    public LlmResponse complete(LlmRequest request) {
+                        return new LlmResponse("", List.of());
+                    }
+
+                    @Override
+                    public boolean testConnection() {
+                        return false; // reached, but the reply was empty
+                    }
+                };
+        try (FindAnythingService silentService =
+                service(appData, new ScriptedLlmClientFactory(silent))) {
+            StringWriter out = new StringWriter();
+            StringWriter err = new StringWriter();
+            int code =
+                    new CliApp(silentService)
+                            .run(
+                                    new String[] {"model", "set", "local"},
+                                    new PrintWriter(out, true),
+                                    new PrintWriter(err, true));
+
+            assertThat(code).isEqualTo(CliApp.FAILURE);
+            assertThat(out.toString())
+                    .contains("The backend was reached but answered nothing.")
+                    .doesNotContain("Saved");
+            assertThat(err.toString()).contains("Nothing saved.");
+            assertThat(appData.resolve("settings.json")).doesNotExist();
+        }
+    }
+
+    @Test
+    void aSettingsFileThatTurnsOffAnUnknownRedactionCategoryIsReported() throws Exception {
+        Path settingsFile = home.resolve("bad-settings.json");
+        Files.writeString(
+                settingsFile, "{\"privacy\": {\"disabledRedactionCategories\": [\"horoscope\"]}}");
+        SettingsStore store = new SettingsStore(settingsFile, ENV);
+
+        assertThatThrownBy(() -> CliApp.loadRedactor(store))
+                .isInstanceOf(IOException.class)
+                .hasMessageContaining("The settings file " + settingsFile)
+                .hasMessageContaining("turns off a redaction category that doesn't exist");
     }
 
     @Test
