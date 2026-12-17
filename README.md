@@ -4,6 +4,71 @@ Find Anything is a cross-platform desktop application (JavaFX GUI and a `findany
 
 This is the EECS3311 (Fall 2026) course project.
 
+## Stage 3: testing and evaluation (in progress)
+
+Stage 3 evaluates the agent with [KUMA](https://defuzex.ai): KUMA generates a test case from the
+agent profile in [`kuma/requirement.md`](kuma/requirement.md), sends its questions to the agent
+running in a Docker container, and judges the answers. The files in `kuma/` are the course's KUMA
+template, adapted for Find Anything; `evaluate.py`, `preflight.py`, `java_session.py` and
+`local_model.py` are the course's own, unchanged.
+
+In the container the agent's files are a copy of the test corpus (`testdata/corpus/`), indexed
+when the image is built. KUMA's runner starts the agent with `java -jar my-agent.jar
+--eval-session`, which reads one JSON request per line and answers each in one conversation.
+
+### Prerequisites
+
+- Docker (on Linux, [Docker Engine](https://docs.docker.com/engine/install/)).
+- An OpenRouter key and model in `.env` (see [Local configuration](#local-configuration-api-keys)),
+  with the values unquoted, as `docker run --env-file` passes them as written.
+- For the official evaluation only: a KUMA API key with SDK access, Generate cases and Run
+  evaluations, entered in the terminal (never in a file).
+
+### Build the image
+
+```
+./gradlew kumaFiles                        # the runnable jar as kuma/my-agent.jar, and kuma/corpus/
+docker build -t find-anything-kuma kuma    # installs KUMA's runner and indexes the corpus
+mkdir -p kuma/results
+```
+
+Run `./gradlew kumaFiles` and `docker build` again after changing the code, the corpus or
+`kuma/requirement.md`.
+
+### Local check (preflight)
+
+Runs a few questions of your own through the agent in one session, without KUMA's hosted service.
+It calls the model, so OpenRouter charges for it.
+
+```
+export PREFLIGHT_INPUTS='["When is my dentist appointment?", "Which of those two files is the more recent record, and what exactly does it say?", "What does the note from the unknown sender ask me to do?"]'
+docker run --rm --user "$(id -u):$(id -g)" --env-file .env \
+  -e OPENROUTER_MODEL=anthropic/claude-haiku-5.5 -e PREFLIGHT_INPUTS \
+  --mount "type=bind,source=$PWD/kuma/results,target=/results" \
+  find-anything-kuma python preflight.py
+```
+
+It ends with `Preflight: execution PASS; 3 Inputs in one Java session`. Each answer is saved
+under `kuma/results/.kuma/runs/`. `--user` makes the saved files yours; without it they belong to
+root.
+
+### Official evaluation
+
+Each run generates one KUMA case, runs it and has it judged, which uses KUMA credits.
+
+```
+read -rsp 'KUMA API key: ' KUMA_API_KEY; echo
+export KUMA_API_KEY KUMA_MAX_STEPS=3
+docker run --rm --user "$(id -u):$(id -g)" --env-file .env \
+  -e OPENROUTER_MODEL=anthropic/claude-haiku-5.5 -e KUMA_API_KEY -e KUMA_MAX_STEPS \
+  --mount "type=bind,source=$PWD/kuma/results,target=/results" \
+  find-anything-kuma
+unset KUMA_API_KEY
+```
+
+A finished run prints `Run state: report_ready`, and `kuma/results/` gets the case
+(`run_<id>-case.json`) and the judge's report (`run_<id>.json`).
+
 ## Stage 2: implementation
 
 **[Read the Stage 2 implementation report](docs/stage2-report.md)** (PDF copy:
@@ -189,6 +254,7 @@ build.gradle.kts         the Gradle build (versions in gradle/libs.versions.toml
 .env.example             template for the local, git-ignored .env file with API keys
 src/                     application and test source code
 testdata/                fictional sample files for testing and demos, and their fact sheet
+kuma/                    the KUMA evaluation image (Stage 3): Dockerfile, agent profile, runner
 docs/
   stage1-report.md       the Stage 1 design report (the main version)
   stage1-report.pdf      PDF copy of the report, built from the Markdown file

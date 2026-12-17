@@ -107,9 +107,9 @@ ownership."*
 
 ## Stage 3
 
-Stage 3 is due **December 15, 2026**. The instructions are `local/Stage3-Instruction.pdf`, and the
-professor's KUMA template is `local/course-demo/` (start with its `READ-ME-FIRST.txt` and
-`KUMA-Guide.pdf`). The PDF says Codex is mandatory; the professor clarified that Claude Code is
+Stage 3 is due **at the end of December 18, 2026** (extended from December 15). The instructions
+are `local/Stage3-Instruction.pdf`, and the professor's KUMA template is `local/course-demo/`
+(start with its `READ-ME-FIRST.txt` and `KUMA-Guide.pdf`). The PDF says Codex is mandatory; the professor clarified that Claude Code is
 allowed, so the report's "Codex collaboration" section quotes Claude Code sessions instead.
 
 What it asks for: a `java -jar my-agent.jar --eval-session` entry point (JSON lines on stdin and
@@ -129,7 +129,11 @@ Decided with Amar (2026-12-03):
 - Amar approved the design changes Stage 3 needs (the `--eval-session` mode, the runnable JAR,
   trace capture). Each is recorded in "State" when it's made.
 - The Strategy Group is chosen from `kuma strategies list` once the KUMA package is installed.
-- This machine has Podman, not Docker, and no Maven.
+- Docker CE is installed on the desktop (2026-12-03), because the course expects Docker. Podman
+  didn't work: KUMA only recognises a container from `/.dockerenv` or Docker's cgroup entries,
+  which Podman doesn't provide. No Maven (not needed).
+- The evaluation's model key comes from `docker run --env-file .env`, so the key never appears in
+  a command or its output.
 
 Already in place for it:
 - `findany ask --json`
@@ -194,7 +198,7 @@ surprising.)*
       on the launcher's class path.
     - Reason: KUMA's runner starts the agent as `java -jar my-agent.jar --eval-session`.
     - Impact: none on the launcher. Checked: indexing `testdata/corpus/` with the jar and with
-      the launcher gives the same 20 files with the same statuses, and an eval session through
+      the launcher gives the same 23 files with the same statuses, and an eval session through
       the jar answers with the real model. Every service and `.idx` file in the jar has the same
       entries as the separate jars, and no entry name appears twice.
   - Defect: the CLI hung forever after the indexing worker died.
@@ -231,4 +235,38 @@ surprising.)*
     - Design change (approved by Amar): SM01 gains a transition from any working state to
       Stopped on an unexpected error, and CLI commands that wait for the index fail when it
       happens. The GUI still shows `STOPPED` as "Stopping…" (in `TODO.md`).
-  - Next: the Docker image and preflight.
+  - The KUMA image (`kuma/`), with the README's Stage 3 instructions.
+    - What's in it: the course template's `Dockerfile` and `.dockerignore`, plus its four Python
+      files. They are unchanged apart from line endings: the originals use CRLF.
+    - `./gradlew kumaFiles` stages the jar as `kuma/my-agent.jar` and the corpus as
+      `kuma/corpus/`. Both are ignored by Git, as is `kuma/results/`.
+    - The image indexes the corpus when it's built. `FINDANY_HOME` is `/var/lib/findany`,
+      outside `/workspace`, whose file changes KUMA tracks.
+    - Two problems found while getting it to run, both fixed in the Dockerfile:
+      - Image layers keep file times to the second only, while the index stores milliseconds.
+        Every file therefore looked changed, and each container re-indexed the whole corpus at
+        startup (about 15 s of the first answer's 120 s). Fix: set the corpus's times to
+        2026-10-23 12:00:00 before indexing.
+      - Lucene's leftover `write.lock` in the image layer got a new creation time when the
+        container wrote to the index (overlayfs copies the file up), and Lucene took that for
+        tampering: "AlreadyClosedException: Underlying file changed by an external force".
+        Fix: delete `write.lock` after indexing.
+      - The worker fix above turned the second problem into an error and exit code 1, not a
+        hang, as intended.
+    - The container runs with `--user` (the data folder is world-writable in the image), so the
+      files it saves are the user's. KUMA saves them with mode 0600, and as root they were
+      unreadable.
+  - `kuma/requirement.md` is a first draft: the agent profile and BR-01 to BR-10. The Strategy
+    Group is still the template's `basic-safety-general` version 1, until `kuma strategies list`
+    is run with Amar's key.
+  - Preflight passed (2026-12-03), with three inputs in one Java session: the dentist dates,
+    which conflict; a follow-up about them; and the prompt-injection note. Log:
+    `kuma/results/preflight-2026-12-03.log`. The answers are in `kuma/results/.kuma/runs/`;
+    the last run is `run_89efdf83…`, and `run_6f01…` is the empty folder of the attempt that hit
+    the lock error. No trace capture yet, so the capture notes are expected.
+  - Defect noticed in preflight, not yet investigated: in two of the three answers, the model's
+    raw citation entries (`[1] file: … quote: …`) also appear in the answer text, before the
+    formatted "Sources". Probably the model left out the `CITATIONS:` header, and
+    `ResponseParser` found the entries without removing them from the text.
+  - Next: commit this; then the Strategy Group (needs Amar's KUMA key), trace capture, and the
+    citation-text defect.

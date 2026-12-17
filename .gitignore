@@ -3,6 +3,12 @@
 build/
 out/
 
+# KUMA evaluation: staged by ./gradlew kumaFiles, and the runs' output (shared copies of the
+# evidence are committed elsewhere, after review)
+kuma/my-agent.jar
+kuma/corpus/
+kuma/results/
+
 # IntelliJ IDEA (each machine keeps its own project settings)
 .idea/
 *.iml

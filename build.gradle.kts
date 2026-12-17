@@ -114,6 +114,20 @@ tasks.shadowJar {
     }
 }
 
+// Puts what the KUMA image needs next to kuma/Dockerfile: the runnable jar as my-agent.jar (the
+// name the course's runner starts) and a copy of the test corpus as the user's files. Both are
+// generated and ignored by Git. Sync also removes corpus files that were deleted since last time;
+// everything else in kuma/ is kept.
+tasks.register<Sync>("kumaFiles") {
+    from(tasks.shadowJar) { rename { "my-agent.jar" } }
+    from("testdata/corpus") { into("corpus") }
+    into("kuma")
+    preserve {
+        include("**")
+        exclude("my-agent.jar", "corpus/**")
+    }
+}
+
 tasks.withType<JavaCompile>().configureEach {
     options.encoding = "UTF-8"
     options.compilerArgs.addAll(listOf("-Xlint:all", "-Xlint:-serial", "-Xlint:-processing"))
