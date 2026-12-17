@@ -437,6 +437,14 @@ class CliAppTest {
                 .contains("O([[n log n]]) time");
         assertThat(show.err()).contains("1 match for \"n log n\"");
 
+        // Not a phrase in the file, so each word is marked. "me" is also inside "Merge"; of two
+        // overlapping matches only the first is marked, so the marks never nest.
+        Run words = run("show", docs.resolve("lecture.pdf").toString(), "--highlight", "merge me");
+        assertThat(words.exitCode()).isZero();
+        assertThat(words.out())
+                .contains("[[Merge]] sort runs in O(n log n) ti[[me]].")
+                .doesNotContain("[[[[");
+
         Run metadataOnly = run("show", docs.resolve("photo.bin").toString());
         assertThat(metadataOnly.out()).contains("No extracted text (indexed by name only)");
 

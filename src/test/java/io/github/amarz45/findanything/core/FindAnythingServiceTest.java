@@ -61,6 +61,32 @@ class FindAnythingServiceTest {
 
     static final Path CORPUS = Path.of("testdata", "corpus").toAbsolutePath();
 
+    /** The highlighted parts of the text, in order. */
+    static List<String> highlighted(String text, String highlight) {
+        return FindAnythingService.findHighlights(text, highlight).stream()
+                .map(range -> text.substring(range.start(), range.end()))
+                .toList();
+    }
+
+    @Test
+    void highlightsThePhraseOrElseEachOfItsWords() {
+        String text = "Merge sort runs in O(n log n) time.\nIt sorts by merging.";
+
+        // The phrase, ignoring case and runs of whitespace, across a line break too.
+        assertThat(highlighted(text, "merge  SORT")).containsExactly("Merge sort");
+        assertThat(highlighted(text, "time. it")).containsExactly("time.\nIt");
+
+        // Not found as a phrase: each word, in the order they appear in the text.
+        assertThat(highlighted(text, "sorts merge")).containsExactly("Merge", "sorts");
+        assertThat(highlighted(text, "merging sort")).containsExactly("sort", "sort", "merging");
+        // A one-letter word would light up everywhere, so it is skipped.
+        assertThat(highlighted(text, "a time")).containsExactly("time");
+
+        assertThat(highlighted(text, "quicksort")).isEmpty();
+        assertThat(highlighted(text, "  ")).isEmpty();
+        assertThat(highlighted(text, null)).isEmpty();
+    }
+
     @TempDir Path home;
 
     /** The model every service of a test is built with; a test may replace it first. */
