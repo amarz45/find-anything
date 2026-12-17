@@ -81,6 +81,31 @@ class IsolatedTextExtractorTest {
     }
 
     @Test
+    void aParseThatTakesLongerThanTheLimitFailsWithTheTimeout(@TempDir Path home) throws Exception {
+        // No file parses in a millisecond, so this limit is always exceeded.
+        try (IsolatedTextExtractor impatient =
+                new IsolatedTextExtractor(home, Duration.ofMillis(1), 1024L * 1024 * 1024)) {
+            assertThatThrownBy(
+                            () ->
+                                    impatient.extract(
+                                            CORPUS.resolve("school/lecture-week-03-sorting.pptx")))
+                    .isInstanceOf(ExtractionException.class)
+                    .hasMessageStartingWith("the parser took longer than ");
+        }
+    }
+
+    @Test
+    void aParserThatCannotStartFailsTheFileWithAReason(@TempDir Path home) throws Exception {
+        // The JVM refuses to start with a 1 MB heap, so the parser's process never comes up.
+        try (IsolatedTextExtractor broken =
+                new IsolatedTextExtractor(home, Duration.ofSeconds(120), 1024L * 1024)) {
+            assertThatThrownBy(() -> broken.extract(CORPUS.resolve("notes/dentist.txt")))
+                    .isInstanceOf(ExtractionException.class)
+                    .hasMessageStartingWith("the parser failed: ");
+        }
+    }
+
+    @Test
     void formatsWithoutPagesGiveOneUnnumberedPage() throws Exception {
         ExtractedDocument docx =
                 extractor.extract(CORPUS.resolve("school/assignment-2-report.docx"));
