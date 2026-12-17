@@ -456,6 +456,23 @@ class GuiControllerTest {
     }
 
     @Test
+    void selectingAFileDeletedSinceItWasIndexedSaysItNoLongerExists() throws Exception {
+        onFxThread(() -> controller.onAddFolder(docs));
+        awaitFiles("dentist.txt", "lecture.pdf", "photo.bin", "corrupt.txt");
+        onFxThread(() -> input().setText("dentist"));
+        awaitFiles("dentist.txt");
+
+        // Deleted after the search listed it, before any rescan noticed.
+        Files.delete(docs.resolve("dentist.txt"));
+        onFxThread(() -> window.getResultsView().getSelectionModel().select(0));
+
+        awaitFx(
+                () -> GuiController.FILE_GONE.equals(errorNow(window)),
+                () -> "the \"no longer exists\" message, shown " + errorNow(window));
+        assertThat(onFxThread(() -> window.getDetailPane().lookupAll(".highlight"))).isEmpty();
+    }
+
+    @Test
     void thePreviewIsEmptiedWhenTheSelectedFileLeavesTheResults() throws Exception {
         onFxThread(() -> controller.onAddFolder(docs));
         awaitFiles("dentist.txt", "lecture.pdf", "photo.bin", "corrupt.txt");

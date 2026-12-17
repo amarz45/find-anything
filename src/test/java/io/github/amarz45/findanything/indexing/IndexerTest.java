@@ -201,6 +201,25 @@ class IndexerTest {
     }
 
     @Test
+    void aDeletedSubfolderRequestedDirectlyTakesAllItsFilesOutOfTheIndex() throws Exception {
+        Files.writeString(docs.resolve("sub/budget.txt"), "The spring budget.");
+        rescanAndWait();
+        assertThat(index.getFile(docs.resolve("sub/budget.txt"))).isPresent();
+
+        // What the file watcher reports when a folder is deleted: the folder's own path.
+        Files.delete(docs.resolve("sub/notes.txt"));
+        Files.delete(docs.resolve("sub/budget.txt"));
+        Files.delete(docs.resolve("sub"));
+        indexer.requestUpdate(docs.resolve("sub"));
+        await(() -> indexer.getStatus().isUpToDate());
+
+        assertThat(index.getFile(docs.resolve("sub/notes.txt"))).isEmpty();
+        assertThat(index.getFile(docs.resolve("sub/budget.txt"))).isEmpty();
+        assertThat(index.keywordSearch("dentist", SearchFilters.NONE, 5)).isEmpty();
+        assertThat(index.getFile(docs.resolve("lease.pdf"))).isPresent();
+    }
+
+    @Test
     void aDeletedFileRequestedDirectlyIsRemoved() throws Exception {
         rescanAndWait();
         Path lease = docs.resolve("lease.pdf");
