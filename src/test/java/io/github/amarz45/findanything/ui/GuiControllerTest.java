@@ -371,6 +371,34 @@ class GuiControllerTest {
     }
 
     @Test
+    void choosingASearchFolderInTheLocationMenuFiltersByItUntilItIsRemoved() throws Exception {
+        Path other = home.resolve("other");
+        Files.createDirectories(other);
+        Files.writeString(other.resolve("plan.txt"), "A plan for the spring.");
+        onFxThread(() -> controller.onAddFolder(docs));
+        onFxThread(() -> controller.onAddFolder(other));
+        awaitFiles("dentist.txt", "lecture.pdf", "photo.bin", "corrupt.txt", "plan.txt");
+
+        MenuButton location = (MenuButton) window.lookup(".location-filter");
+        onFxThread(
+                () ->
+                        location.getItems().stream()
+                                .filter(item -> item.getText().equals(other.toString()))
+                                .findFirst()
+                                .orElseThrow()
+                                .fire());
+        awaitFiles("plan.txt");
+        assertThat(onFxThread(location::getText)).isEqualTo("other");
+        assertThat(onFxThread(() -> location.getTooltip().getText())).isEqualTo(other.toString());
+
+        // A location whose search folder is removed would filter everything out: it is reset.
+        onFxThread(() -> controller.onRemoveFolder(other));
+        awaitFiles("dentist.txt", "lecture.pdf", "photo.bin", "corrupt.txt");
+        assertThat(onFxThread(location::getText)).isEqualTo(MainWindow.ANYWHERE);
+        assertThat(onFxThread(location::getTooltip)).isNull();
+    }
+
+    @Test
     void filtersThatMakeNoSenseShowAMessageThatGoesAwayWhenFixed() throws Exception {
         onFxThread(() -> controller.onAddFolder(docs));
         awaitFiles("dentist.txt", "lecture.pdf", "photo.bin", "corrupt.txt");
@@ -620,6 +648,34 @@ class GuiControllerTest {
         assertThat(detailTexts(".answer")).isEmpty();
         assertThat(detailTexts(".conversation-empty")).containsExactly(DetailPane.ASK_A_QUESTION);
         assertThat(shownFiles(window)).isEmpty();
+    }
+
+    @Test
+    void aRequestTypedAndSentWithEnterThatFailsSaysSoAndFreesTheInput() throws Exception {
+        // A failure that isn't the model being unavailable (which falls back to instant search):
+        // a client with nothing to reply throws, as a bug would.
+        useModel(new ScriptedLlmClientFactory(new ScriptedLlmClient()));
+        onFxThread(() -> controller.onAddFolder(docs));
+        awaitFiles("dentist.txt", "lecture.pdf", "photo.bin", "corrupt.txt");
+
+        onFxThread(() -> window.setMode(SearchMode.ASK));
+        onFxThread(() -> input().setText("How fast is merge sort?"));
+        onFxThread(() -> input().fireEvent(new ActionEvent())); // the Enter key
+        awaitDetail(".answer");
+
+        assertThat(detailTexts(".request")).containsExactly("How fast is merge sort?");
+        assertThat(String.join("", detailTexts(".answer Text")))
+                .isEqualTo(GuiController.REQUEST_FAILED);
+        assertThat(detailTexts(".notice"))
+                .singleElement()
+                .asString()
+                .contains("No scripted response left.");
+        assertThat(onFxThread(() -> input().getText())).isEmpty();
+        assertThat(onFxThread(() -> input().isDisable())).isFalse();
+
+        // Enter with nothing typed sends nothing.
+        onFxThread(() -> input().fireEvent(new ActionEvent()));
+        assertThat(detailTexts(".request")).hasSize(1);
     }
 
     @Test
