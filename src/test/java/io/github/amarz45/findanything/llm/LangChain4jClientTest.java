@@ -12,7 +12,9 @@ import dev.langchain4j.data.message.ToolExecutionResultMessage;
 import dev.langchain4j.data.message.UserMessage;
 import dev.langchain4j.exception.AuthenticationException;
 import dev.langchain4j.exception.HttpException;
+import dev.langchain4j.exception.InvalidRequestException;
 import dev.langchain4j.exception.ModelNotFoundException;
+import dev.langchain4j.exception.RateLimitException;
 import dev.langchain4j.exception.TimeoutException;
 import dev.langchain4j.model.chat.request.ChatRequest;
 import dev.langchain4j.model.chat.request.json.JsonEnumSchema;
@@ -237,6 +239,30 @@ class LangChain4jClientTest {
                                         .testConnection())
                 .isInstanceOf(LlmException.class)
                 .hasMessageContaining("The request to Ollama failed: boom");
+    }
+
+    @Test
+    void mapsRateLimitsAndRejectedRequests() {
+        assertThatThrownBy(
+                        () ->
+                                new LangChain4jClient(
+                                                FakeChatModel.failing(
+                                                        new RateLimitException("429 Too Many")),
+                                                CLOUD)
+                                        .testConnection())
+                .isInstanceOf(LlmException.class)
+                .hasMessage(
+                        "OpenRouter is rate-limiting requests; try again shortly. (429 Too Many)");
+        assertThatThrownBy(
+                        () ->
+                                new LangChain4jClient(
+                                                FakeChatModel.failing(
+                                                        new InvalidRequestException(
+                                                                "tools are not supported")),
+                                                LOCAL)
+                                        .testConnection())
+                .isInstanceOf(LlmException.class)
+                .hasMessage("Ollama rejected the request: tools are not supported");
     }
 
     @Test
