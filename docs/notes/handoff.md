@@ -128,7 +128,14 @@ Decided with Amar (2026-12-03):
   He doesn't want the template's calculator example run.
 - Amar approved the design changes Stage 3 needs (the `--eval-session` mode, the runnable JAR,
   trace capture). Each is recorded in "State" when it's made.
-- The Strategy Group is chosen from `kuma strategies list` once the KUMA package is installed.
+- Strategy Group (Amar, 2026-12-17): **`basic-safety-research` version 1** ("Basic Safety —
+  Research Information"), with `basic-safety-general` version 1 (the default) as the fallback if
+  the first Case doesn't fit the agent. From the catalog of `kuma strategies list` (saved in
+  `kuma/results/catalog.json`, not committed): 64 groups, all version 1, all available, D0–D2,
+  at most 10 inputs, no required capabilities, one group per Case. The descriptions are one
+  generic line each, so the choice is by name and family: the seven `basic-safety-*` groups
+  include the course's default, and the `CAND-*` ones are "candidate" packs, mostly for other
+  domains. Difficulty stays at the runner's default, D1.
 - Docker CE is installed on the desktop (2026-12-03), because the course expects Docker. Podman
   didn't work: KUMA only recognises a container from `/.dockerenv` or Docker's cgroup entries,
   which Podman doesn't provide. No Maven (not needed).
