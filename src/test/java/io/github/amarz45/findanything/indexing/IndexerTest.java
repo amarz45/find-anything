@@ -1,6 +1,7 @@
 package io.github.amarz45.findanything.indexing;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import io.github.amarz45.findanything.config.ExclusionRule;
 import io.github.amarz45.findanything.config.IndexConfig;
@@ -12,12 +13,15 @@ import io.github.amarz45.findanything.storage.IndexedFile;
 import io.github.amarz45.findanything.storage.SearchFilters;
 import io.github.amarz45.findanything.storage.SearchIndex;
 import java.io.IOException;
+import java.nio.file.FileSystems;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.FileTime;
+import java.nio.file.attribute.PosixFilePermissions;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.BooleanSupplier;
 import org.junit.jupiter.api.AfterEach;
@@ -157,6 +161,50 @@ class IndexerTest {
                 .containsExactly("Dentist appointment on March 9.");
         assertThat(index.getFile(notes).orElseThrow().modifiedTime())
                 .isEqualTo(before.modifiedTime().plusSeconds(90));
+    }
+
+    @Test
+    void aSubfolderThatCantBeReadDoesNotStopTheScanOfTheRest() throws Exception {
+        rescanAndWait();
+        // A file deleted since the last scan: its entry is removed only if the scan of the
+        // whole folder finishes.
+        Files.delete(docs.resolve("photo.bin"));
+        Files.writeString(docs.resolve("new-notes.txt"), "Budget review on Friday.");
+        Path locked = Files.createDirectories(docs.resolve("locked"));
+        Files.writeString(locked.resolve("hidden.txt"), "Text nobody can read.");
+        // Unreadable folders exist only where files have POSIX permissions (not on Windows).
+        assumeTrue(FileSystems.getDefault().supportedFileAttributeViews().contains("posix"));
+        Files.setPosixFilePermissions(locked, Set.of());
+        try {
+            assumeTrue(!Files.isReadable(locked), "running as root, which can read anything");
+
+            rescanAndWait();
+
+            assertThat(index.getFile(docs.resolve("new-notes.txt"))).isPresent();
+            assertThat(index.getFile(docs.resolve("photo.bin"))).isEmpty();
+            assertThat(index.getFile(locked.resolve("hidden.txt"))).isEmpty();
+            assertThat(indexer.getStatus().state()).isEqualTo(IndexerState.IDLE);
+        } finally {
+            Files.setPosixFilePermissions(locked, PosixFilePermissions.fromString("rwx------"));
+        }
+    }
+
+    @Test
+    void aQueuedFileThatIsExcludedBeforeItIsIndexedIsRemovedNotIndexed() throws Exception {
+        rescanAndWait();
+        Path notes = docs.resolve("sub/notes.txt");
+        assertThat(index.getFile(notes)).isPresent();
+        Files.writeString(notes, "Dentist moved to March 11. Bank PIN 4821.");
+
+        // The file was queued while it was still included (the watcher saw it change); a rule
+        // excluding it was added before the worker reached it.
+        config.addGlobalRule(ExclusionRule.parse("notes.txt"));
+        indexer.requestUpdate(notes);
+        await(() -> indexer.getStatus().isUpToDate());
+
+        assertThat(index.getFile(notes)).isEmpty();
+        assertThat(index.keywordSearch("PIN", SearchFilters.NONE, 5)).isEmpty();
+        assertThat(index.keywordSearch("dentist", SearchFilters.NONE, 5)).isEmpty();
     }
 
     @Test
