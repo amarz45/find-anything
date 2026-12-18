@@ -192,6 +192,21 @@ class ResponseParserTest {
     }
 
     @Test
+    void aPathTheSystemCantRepresentIsAFormatProblemNotAFailedRequest() {
+        // On Windows, a model that copies the format's "<the file's full path, …>" placeholder
+        // gives a path with characters Windows rejects. NUL is rejected on every system, so it
+        // reaches the same branch here. The problem must go back to the model to fix (an
+        // AnswerFormatException), not end the request with an InvalidPathException.
+        assertThatThrownBy(
+                        () ->
+                                parse(
+                                        "The rent is $1,850 [1].\n\nCITATIONS:\n[1] file: /data/lea\u0000se.pdf\n"
+                                                + "quote: Monthly rent: $1,850"))
+                .isInstanceOf(AnswerFormatException.class)
+                .hasMessageContaining("Citation [1] has a file that isn't a valid path");
+    }
+
+    @Test
     void rejectsAnEmptyReplyAndCitationsWithoutAnAnswer() {
         assertThatThrownBy(() -> parse("  \n"))
                 .isInstanceOf(AnswerFormatException.class)

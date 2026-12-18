@@ -51,6 +51,38 @@ class LangChain4jClientTest {
                             ToolSpec.Parameter.integer("limit", "How many results.", false)));
 
     @Test
+    void sendsBackAReplyThatHadBothTextAndAToolCallWithBoth() throws Exception {
+        // Conversation stores each reply as Message.assistant(text, toolCalls), so a model that
+        // writes a sentence and calls a tool has both sent back on every later step.
+        FakeChatModel model = new FakeChatModel();
+        LangChain4jClient client = new LangChain4jClient(model, CLOUD);
+        ToolCall call = new ToolCall("call-1", "search", Map.of("query", "lease"));
+        LlmRequest request =
+                new LlmRequest(
+                        List.of(
+                                Message.user("When does my lease end?"),
+                                Message.assistant(
+                                        "I'll search your files for the lease.", List.of(call)),
+                                Message.toolResult(
+                                        call, "lease.pdf p2: ends August 31, 2026", List.of())),
+                        List.of(SEARCH),
+                        List.of());
+
+        client.complete(request);
+
+        AiMessage assistant = (AiMessage) model.lastRequest().messages().get(1);
+        assertThat(assistant.text()).isEqualTo("I'll search your files for the lease.");
+        assertThat(assistant.toolExecutionRequests())
+                .singleElement()
+                .satisfies(
+                        sent -> {
+                            assertThat(sent.id()).isEqualTo("call-1");
+                            assertThat(sent.name()).isEqualTo("search");
+                            assertThat(sent.arguments()).isEqualTo("{\"query\":\"lease\"}");
+                        });
+    }
+
+    @Test
     void convertsMessagesToolSpecsAndToolCallsForTheLibrary() throws Exception {
         FakeChatModel model = new FakeChatModel();
         LangChain4jClient client = new LangChain4jClient(model, CLOUD);
