@@ -12,6 +12,7 @@ import io.github.amarz45.findanything.config.SettingsStore;
 import io.github.amarz45.findanything.core.FindAnythingService;
 import io.github.amarz45.findanything.indexing.ChangeQueue;
 import io.github.amarz45.findanything.indexing.Chunker;
+import io.github.amarz45.findanything.indexing.ExtractedDocument;
 import io.github.amarz45.findanything.indexing.ScriptedExtractor;
 import io.github.amarz45.findanything.llm.LlmClient;
 import io.github.amarz45.findanything.llm.LlmException;
@@ -21,6 +22,10 @@ import io.github.amarz45.findanything.llm.Message;
 import io.github.amarz45.findanything.llm.ScriptedLlmClient;
 import io.github.amarz45.findanything.llm.ScriptedLlmClientFactory;
 import io.github.amarz45.findanything.llm.ToolCall;
+import io.github.amarz45.findanything.privacy.CardNumberPattern;
+import io.github.amarz45.findanything.privacy.RedactionResult;
+import io.github.amarz45.findanything.privacy.Redactor;
+import io.github.amarz45.findanything.privacy.SinPattern;
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.PrintWriter;
@@ -911,6 +916,59 @@ class CliAppTest {
             assertThat(err.toString()).contains("Nothing saved.");
             assertThat(appData.resolve("settings.json")).doesNotExist();
         }
+    }
+
+    @Test
+    void aLongFileWithoutPagesIsPreviewedWholeAndInOrder() throws Exception {
+        // Long enough for the test's Chunker(300) to split it into several passages, all on
+        // "page" 0: the preview has to put them back together.
+        StringBuilder text = new StringBuilder();
+        for (int i = 1; i <= 12; i++) {
+            text.append("Line ")
+                    .append(i)
+                    .append(" of the meeting notes about the budget review.\n");
+        }
+        text.append("Action item: book the room for Friday.");
+        Path notes = docs.resolve("meeting-notes.txt");
+        Files.writeString(notes, text);
+        run("folders", "add", docs.toString());
+        // The same Chunker(300) as service() splits the file into several passages.
+        assertThat(
+                        new Chunker(300)
+                                .split(
+                                        notes,
+                                        new ExtractedDocument(
+                                                "text/plain",
+                                                List.of(text.toString()),
+                                                false,
+                                                false)))
+                .hasSizeGreaterThan(1);
+
+        Run show = run("show", notes.toString(), "--highlight", "Friday");
+
+        assertThat(show.exitCode()).isZero();
+        assertThat(show.out())
+                .isEqualTo(text.toString().replace("for Friday.", "for [[Friday]].") + "\n");
+        assertThat(show.err()).contains("1 match for \"Friday\"");
+    }
+
+    @Test
+    void aRedactionCategoryTurnedOffInTheSettingsIsOffWhenTheAppStarts() throws Exception {
+        Path settingsFile = home.resolve("settings-sin-off.json");
+        Files.writeString(
+                settingsFile,
+                "{\"privacy\": {\"disabledRedactionCategories\": [\""
+                        + SinPattern.CATEGORY
+                        + "\"]}}");
+
+        // What the composition root (CliApp.createService) builds the redactor with.
+        Redactor redactor = CliApp.loadRedactor(new SettingsStore(settingsFile, ENV));
+
+        assertThat(redactor.isCategoryEnabled(SinPattern.CATEGORY)).isFalse();
+        assertThat(redactor.isCategoryEnabled(CardNumberPattern.CATEGORY)).isTrue();
+        RedactionResult result = redactor.redact("SIN 046 454 286, card 4111 1111 1111 1111.");
+        assertThat(result.text()).contains("046 454 286").doesNotContain("4111 1111 1111 1111");
+        assertThat(result.categories()).containsExactly(CardNumberPattern.CATEGORY);
     }
 
     @Test
