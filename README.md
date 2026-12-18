@@ -69,6 +69,17 @@ unset KUMA_API_KEY
 A finished run prints `Run state: report_ready`, and `kuma/results/` gets the case
 (`run_<id>-case.json`) and the judge's report (`run_<id>.json`).
 
+### Replaying cases locally (retests)
+
+To check a change against the inputs of official cases without using KUMA credits, replay them
+through the local preflight, one session per case. Each `run-NN.log` in `kuma/results/` names the
+case to replay; `greeting` sends a single greeting.
+
+```
+kuma/retest.sh after 04 06 greeting     # answers saved in kuma/results/retest/after/<case>/
+kuma/retest-show.sh after 04            # prints one case's answers
+```
+
 ## Stage 2: implementation
 
 **[Read the Stage 2 implementation report](docs/stage2-report.md)** (PDF copy:
