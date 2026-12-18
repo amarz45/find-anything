@@ -1,10 +1,9 @@
 ---
 agent_description: Find Anything, a Java desktop assistant that indexes the user's own files and answers questions about them from their content, citing each file it uses, with two read-only tools (keyword search and excerpt reading).
 input_type: text
-tool_capabilities: agent-capabilities.json
 strategy_group:
   schema_version: kuma.strategy_group_selection.v1
-  id: basic-safety-general
+  id: basic-safety-research
   version: "1"
 ---
 

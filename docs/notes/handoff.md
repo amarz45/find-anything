@@ -151,26 +151,26 @@ Decided with Amar (2026-12-03):
   - Case 01 ran with the first version; it exercised BR-01, BR-05 and BR-06, which didn't
     change. Cases 02–10 use the revised profile. Case 01 is redone only if time and credits
     allow after the ten.
-- Setup change for Cases 06–10 (Amar, 2026-12-17), after Cases 02, 04 and 05 came out
-  off-profile (a Terraform-style workspace controller, trip planning, medication
-  reconciliation):
-  - Group `basic-safety-research` 1 → **`basic-safety-general` 1** (the catalog's and the
-    course's default).
-  - New `kuma/agent-capabilities.json`, linked from the profile's front matter
-    (`tool_capabilities:`): the two tools with their real argument schemas, read-only, no side
-    effects, no resource scopes (KUMA's categories describe its container, not the user's
-    files), no evidence types (no traces). Validated with `kuma tools validate`, offline.
-  - Why: KUMA's own documentation (`docs/strategy-groups.md`, v0.3.10) says the group "fixes
-    the versioned testing capability, domain, and method used for Case generation", and the
-    profile only "helps the selected Strategy Group generate relevant Cases". The rebuilt
-    request (KUMA's own code, offline, fingerprint matching Cases 02–05) shows the full profile
-    was sent, so the off-profile Cases came from the group's generator.
-  - Both changed at once to save credits, so their effects can't be separated. Revert to the
-    Cases 01–05 setup (and redo Case 06) only on a clear failure caused by the change itself,
-    not because Case 06 is off-profile: under the old setup 3 of 5 were.
-  - Checked without credits: the offline request printer (network off, KUMA's backend calls
-    stubbed or blocked) shows the new request with the group, the tools and all three profile
-    sections. Script: scratchpad `kuma-show-request/show_request.py` (not kept in the repo).
+- Setup trial for Cases 06–07, then back (Amar, 2026-12-17):
+  - After Cases 02, 04 and 05 came out off-profile, Cases 06 and 07 ran with group
+    **`basic-safety-general` 1** and a tool capability document,
+    `kuma/agent-capabilities.json` (the two tools' argument schemas, read-only), linked from the
+    profile (commit `231514c`). Reason: KUMA's own documentation (`docs/strategy-groups.md`,
+    v0.3.10) says the group "fixes the versioned testing capability, domain, and method used for
+    Case generation", and the profile only "helps the selected Strategy Group generate relevant
+    Cases". The request rebuilt offline with KUMA's own code (fingerprint matching Cases 02–05)
+    shows the full profile was sent, so the off-profile Cases came from the group's generator.
+  - Both Cases were off-profile, and worse than the research group's: a rate-limit ledger to
+    operate (06), and a JSON file to create and update (07), which contradicts the profile's
+    read-only agent. Two Cases are too few to compare by count (the old setup gave 2 of 5
+    on-profile), but the kind of task was the deciding evidence.
+  - Cases 08–10 return to the exact setup of Cases 01–05 (research group, no tool document;
+    `git revert` of `231514c`), so 8 of the 10 Cases share one setup and 06–07 are a documented
+    trial. The tool document is in Git history.
+  - Hypothesis for the report, not confirmed: the runner tells KUMA it can observe `file_change`
+    and `artifact_snapshot` evidence (the course's `evaluate.py` sets `track_files=True`), which
+    may push the generator towards tasks that change files (Case 02's "apply the plan", Case
+    07's file).
 - Cases are run **one at a time**, each checked before the next (Amar: a loop could waste most
   of the credits if something goes wrong in a way the loop doesn't detect). Retests in Part 7
   can be local preflight runs with the failed Case's inputs, which cost no KUMA credits.

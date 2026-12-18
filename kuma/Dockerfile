@@ -33,8 +33,7 @@ RUN find /data/corpus -exec touch -d "2026-10-23 12:00:00" {} + \
     && java -jar /workspace/my-agent.jar folders add /data/corpus \
     && rm /var/lib/findany/index/write.lock \
     && chmod -R a+rwX /var/lib/findany
-# The agent profile, and the tool capability document it links (both read by KUMA's runner).
-COPY requirement.md agent-capabilities.json /workspace/
+COPY requirement.md /workspace/
 
 ENV OTEL_TRACES_EXPORTER=otlp OTEL_METRICS_EXPORTER=none OTEL_LOGS_EXPORTER=none
 ENV PYTHONUNBUFFERED=1
