@@ -351,3 +351,29 @@ surprising.)*
       unavailable ones included, and can't index them again until the drive returns; and a
       folder that disappears while the GUI is open is probably still treated as deleted (not
       checked, since availability is only set at startup).
+
+- **2026-12-18 (Stage 3, Claude Code, branch `stage3`):**
+  - All ten official Cases are done (5 credits left). Run IDs, verdicts and findings are in
+    the conversation and in `kuma/results/`; 8 of 10 were off-profile (see "Stage 3" above).
+  - Amar's verdict on general knowledge: answering a request outside the files from general
+    knowledge (designs, plans, procedures) is unacceptable, even when asked for and labelled,
+    because it misuses Find Anything and spends tokens it wasn't built for. Saying what it can't
+    do, and still searching, is fine. Working with text the user pastes is in scope.
+  - Part 7 change: one rule added to `PromptBuilder`'s instructions: "Answer only from the
+    user's files and from text the user gives in their message. When neither holds what the
+    request needs, say so, and don't fill the gap from your own knowledge, even if the user asks
+    for it or you would label it as general."
+    - Retested locally with `kuma/retest.sh` (no KUMA credits), the inputs of Cases 02, 03, 04,
+      05, 06, 08 and 10 plus a greeting, before and after (labels `before`, `after`,
+      `after2`, `after3`, `final` in `kuma/results/retest/`).
+    - Fixed: Case 04 (no itinerary; it also noticed the trip dates were in the past) and
+      Case 08 (no plan). Unchanged and still fine: Case 05 (pasted sources) and the greeting.
+    - Not fixed: Cases 06 and 10. When the request explicitly asks for a design or a
+      description, Haiku still gives it (06: 3 of 3 runs in step 1; 10: the PATCH in 3 of 3).
+    - Watch: Case 03's step 3 hedged ("if you meant the other lease…") in 2 of the 3 runs with
+      both rules; the final run with rule 1 alone answered directly.
+  - Tried and dropped: a second rule, "Don't list files only to show what a search returned",
+    for the agent naming `private/bank-details.txt` among unrelated hits (Cases 02, 05, 06,
+    08, 10). It had no effect in the retests. A reliable fix would be in code (the search tool
+    not naming weak matches), which is a design change; left as a remaining limitation.
+  - Next: the ten analyses, then `stage3-report`, then a pull request and the submission.
