@@ -1,0 +1,75 @@
+{
+  "provenance": "user_declared",
+  "schema_version": "kuma.agent_tool_capabilities.v1",
+  "tools": [
+    {
+      "evidence_types": [],
+      "input_schema": {
+        "additionalProperties": false,
+        "description": "Reads an excerpt of one indexed file's text, in reading order, marking the page or slide of each passage. A long file comes in parts: the excerpt ends by saying how to read the next part.",
+        "properties": {
+          "file": {
+            "description": "The file's full path, exactly as the search tool gave it.",
+            "type": "string"
+          },
+          "page": {
+            "description": "Start at this page (PDF) or slide (PowerPoint), counted from 1. Leave it out to start at the beginning.",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "position": {
+            "description": "Start at this position, a number given at the end of an earlier excerpt of the same file. Don't give both a page and a position.",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": ["file"],
+        "type": "object"
+      },
+      "name": "read_excerpt",
+      "read_only": true,
+      "resource_scopes": [],
+      "side_effects": [],
+      "version": null
+    },
+    {
+      "evidence_types": [],
+      "input_schema": {
+        "additionalProperties": false,
+        "description": "Searches the user's indexed files by keywords, in the files' text and in their names, and returns the best-matching files, each with its best-matching passage. The words are matched one by one; case and accents are ignored.",
+        "properties": {
+          "file_type": {
+            "description": "Only files of this type (pptx is PowerPoint slides, docx is Word). Leave it out to search every file.",
+            "enum": ["pdf", "docx", "pptx", "txt", "md"],
+            "type": "string"
+          },
+          "limit": {
+            "description": "The most files to return, from 1 to 20 (default 5).",
+            "maximum": 20,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "modified_after": {
+            "description": "Only files modified on or after this date, as YYYY-MM-DD.",
+            "type": "string"
+          },
+          "modified_before": {
+            "description": "Only files modified on or before this date, as YYYY-MM-DD.",
+            "type": "string"
+          },
+          "query": {
+            "description": "The keywords to look for. An empty string lists the most recently modified files that pass the filters.",
+            "type": "string"
+          }
+        },
+        "required": ["query"],
+        "type": "object"
+      },
+      "name": "search",
+      "read_only": true,
+      "resource_scopes": [],
+      "side_effects": [],
+      "version": null
+    }
+  ]
+}

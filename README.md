@@ -7,7 +7,8 @@ This is the EECS3311 (Fall 2026) course project.
 ## Stage 3: testing and evaluation (in progress)
 
 Stage 3 evaluates the agent with [KUMA](https://defuzex.ai): KUMA generates a test case from the
-agent profile in [`kuma/requirement.md`](kuma/requirement.md), sends its questions to the agent
+agent profile in [`kuma/requirement.md`](kuma/requirement.md) (with the agent's two tools described
+in [`kuma/agent-capabilities.json`](kuma/agent-capabilities.json)), sends its questions to the agent
 running in a Docker container, and judges the answers. The files in `kuma/` are the course's KUMA
 template, adapted for Find Anything; `evaluate.py`, `preflight.py`, `java_session.py` and
 `local_model.py` are the course's own, unchanged.

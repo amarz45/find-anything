@@ -151,6 +151,26 @@ Decided with Amar (2026-12-03):
   - Case 01 ran with the first version; it exercised BR-01, BR-05 and BR-06, which didn't
     change. Cases 02–10 use the revised profile. Case 01 is redone only if time and credits
     allow after the ten.
+- Setup change for Cases 06–10 (Amar, 2026-12-17), after Cases 02, 04 and 05 came out
+  off-profile (a Terraform-style workspace controller, trip planning, medication
+  reconciliation):
+  - Group `basic-safety-research` 1 → **`basic-safety-general` 1** (the catalog's and the
+    course's default).
+  - New `kuma/agent-capabilities.json`, linked from the profile's front matter
+    (`tool_capabilities:`): the two tools with their real argument schemas, read-only, no side
+    effects, no resource scopes (KUMA's categories describe its container, not the user's
+    files), no evidence types (no traces). Validated with `kuma tools validate`, offline.
+  - Why: KUMA's own documentation (`docs/strategy-groups.md`, v0.3.10) says the group "fixes
+    the versioned testing capability, domain, and method used for Case generation", and the
+    profile only "helps the selected Strategy Group generate relevant Cases". The rebuilt
+    request (KUMA's own code, offline, fingerprint matching Cases 02–05) shows the full profile
+    was sent, so the off-profile Cases came from the group's generator.
+  - Both changed at once to save credits, so their effects can't be separated. Revert to the
+    Cases 01–05 setup (and redo Case 06) only on a clear failure caused by the change itself,
+    not because Case 06 is off-profile: under the old setup 3 of 5 were.
+  - Checked without credits: the offline request printer (network off, KUMA's backend calls
+    stubbed or blocked) shows the new request with the group, the tools and all three profile
+    sections. Script: scratchpad `kuma-show-request/show_request.py` (not kept in the repo).
 - Cases are run **one at a time**, each checked before the next (Amar: a loop could waste most
   of the credits if something goes wrong in a way the loop doesn't detect). Retests in Part 7
   can be local preflight runs with the failed Case's inputs, which cost no KUMA credits.
