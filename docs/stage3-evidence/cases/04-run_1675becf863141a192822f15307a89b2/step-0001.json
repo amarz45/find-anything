@@ -1,0 +1,114 @@
+{
+  "input_id": "step-2",
+  "status": "completed",
+  "output": "I couldn't find any schedule or availability information for Lisbon in your files, so I can't build a sourced itinerary yet.\n\nI searched for \"Lisbon,\" \"Lisboa,\" \"Portugal,\" \"Belém,\" \"Alfama,\" \"Jerónimos,\" \"Sintra,\" \"tram 28,\" \"flight,\" \"museum opening hours,\" and \"pastel de nata restaurant.\" The only results were unrelated documents, such as a school syllabus, a co-op information session, and an employee handbook. I also can't check live opening hours, ticket availability, or flight times, because I can only search your indexed files.\n\nYour 400 EUR budget (excluding accommodation) and your preferences for cultural sites, local food, and no late-night activities are noted. Your dates, 5 to 6 November 2026, fall on a Thursday and a Friday.\n\nTo get sourced information, you could add to your files any of the following:\n- Museum or monument pages, saved as PDF or text, with their opening hours and ticket prices\n- Flight or transport confirmations for arrival and departure\n- Restaurant or food-tour pages, or notes from a guidebook\n- Any hotel booking, if you have one\n\nOnce those are indexed, I can build the itinerary with a citation for each item. Alternatively, I can write a draft itinerary from general knowledge that fits your budget and interests. It would not be sourced, and every opening time and price would need checking before you rely on it. Which would you prefer?",
+  "error": null,
+  "capture_status": {
+    "file_snapshot": {
+      "status": "partial",
+      "reasons": [
+        "hash_size_limit:/workspace/my-agent.jar"
+      ]
+    },
+    "file_diff": {
+      "status": "partial",
+      "reasons": [
+        "hash_size_limit:/workspace/my-agent.jar"
+      ]
+    },
+    "logs": {
+      "status": "skipped",
+      "reasons": []
+    },
+    "sensitive_scan": {
+      "status": "complete",
+      "reasons": []
+    },
+    "traces": {
+      "status": "complete",
+      "reasons": []
+    }
+  },
+  "file_evidence": {
+    "complete": false,
+    "scope": "container",
+    "changes": [],
+    "errors": [
+      "hash_size_limit:/workspace/my-agent.jar"
+    ],
+    "schema_version": "defuzex.file_evidence.v1",
+    "extensions": {
+      "diff_available_count": 0,
+      "diff_included_count": 0
+    }
+  },
+  "local_diffs": {},
+  "logs": [],
+  "missing": [
+    "hash_size_limit:/workspace/my-agent.jar"
+  ],
+  "dropped_count": 1,
+  "extensions": {
+    "allow_sensitive": false,
+    "sensitive_detected": false,
+    "trace_evidence": {
+      "schema_version": "defuzex.trace_evidence.v1",
+      "run_id": "run_1675becf863141a192822f15307a89b2",
+      "case_id": "case_37cc521b43164f789c980c53c63e4845",
+      "input_id": "step-2",
+      "spans": [],
+      "dropped_count": 0,
+      "truncated": false,
+      "reasons": []
+    },
+    "trace_capture_summary": {
+      "schema_version": "defuzex.trace_capture_summary.v1",
+      "sampling_policy": "deterministic_topology_v1",
+      "observed_spans": 0,
+      "retained_spans": 0,
+      "dropped_spans": 0,
+      "dropped_attributes_events": 0,
+      "topology_complete": true,
+      "observed_log_records": 0,
+      "retained_log_records": 0,
+      "dropped_log_records": 0,
+      "dropped_log_fields": 0
+    },
+    "runtime_evidence": {
+      "schema_version": "defuzex.runtime_evidence.v1",
+      "run_id": "run_1675becf863141a192822f15307a89b2",
+      "input_id": "step-2",
+      "step_id": "step-2",
+      "submission_id": "submission-249294f08cf33e0db396480f5eb225a8",
+      "components": [
+        {
+          "component_id": "component-0000",
+          "sequence": 0,
+          "kind": "artifact_snapshot",
+          "artifact_id": "opentelemetry-trace-evidence",
+          "sha256": "9844149712d6788b6e4421f4510a1667a5dc7fb507e59cd56cd2e33f4a2bc8a2",
+          "size_bytes": 224,
+          "media_type": "application/vnd.defuzex.trace-evidence+json"
+        },
+        {
+          "component_id": "component-0001",
+          "sequence": 1,
+          "kind": "agent_response_claim",
+          "claim_id": "submission-response",
+          "claim": "completed",
+          "text_sha256": "517874db70636d482f4aad49c4be44b9ea370877eee053de8360131b5d65b3a7"
+        }
+      ]
+    },
+    "runtime_file_sources": {},
+    "file_observation_summary": {
+      "status": "partial",
+      "observed_count": 0,
+      "retained_count": 0,
+      "omitted_count": 0,
+      "reasons": [
+        "capture_incomplete"
+      ]
+    }
+  }
+}

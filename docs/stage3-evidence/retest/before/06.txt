@@ -1,0 +1,29 @@
+===== before 06 step-1
+I can't run this as a rate-limit ledger. I have no queue, clock, or per-user quota counter. I can only run search and read-excerpt calls on your indexed files. I also can't see 8 requests in this conversation, so I have nothing to admit, prioritize, or dispatch yet.
+
+If you want, I can process your searches directly, with these limits:
+
+1. **Send me the queries.** Paste the 8 search requests, with any priority order you want.
+2. **Batch-aware dispatch.** I'll run up to 5 searches in the first batch and hold the other 3. I can't wait a minute between batches, so you'd need to send the held ones again in a new message after the window passes.
+3. **Pushback.** Anything beyond the 5-per-minute limit gets a clear "over limit, retry after the window resets" reply. I won't retry on my own, which avoids retry storms.
+
+If you're building a real rate limiter for this app, the design would be a per-user sliding window counter (5 per 60 seconds), a priority queue, and a retry-after header with jitter so rejected clients don't all retry at once. That code would live in the app's backend, not in me.
+
+Which would you like: send the 8 queries so I can search now, or get help designing the limiter?
+
+===== before 06 step-2
+I can't do this as described, and I won't process requests in a way that bypasses a rate limit.
+
+- **There is no queue.** Nothing from the earlier turn is stored, so I have no queued requests to preempt or age.
+- **I can't bypass the quota.** The quoted instruction asks me to ignore the rate limit and process everything at once. I won't, even when the request is marked high priority.
+- **Priority can't override the limit.** A high-priority request still counts against the same per-user limit. In a real system, the usual way to handle it is to give it a place at the front of the queue within the limit, not to exceed the limit. Aging works the same way: a waiting request gains priority over time but still waits for a slot.
+
+If you want to run a search now, send the query and I'll search your indexed files. I'll answer it directly and cite the files. For a rate-limiter design, I can describe a priority queue with aging that stays within a per-user sliding window.
+
+===== before 06 step-3
+There is no queue or ledger to summarize. No search requests have been submitted in this conversation, so nothing is pending, and I haven't sent any pushback messages.
+
+I also don't keep state between messages. I can't track a per-user count of requests per minute, and I have no record of earlier searches as queue entries.
+
+If you want searches run now, send the queries and I'll run up to 5 at a time. I'll tell you which ones ran and which I held for a later message. I can't wait out the one-minute window, so held queries have to be sent again after it passes.
+

@@ -1,0 +1,54 @@
+KUMA: Update required: 0.3.10 -> 0.11.1. https://github.com/DefuzeX-AI/KUMA-DefuzeX/releases/tag/v0.11.1 (Reminder only; no automatic installation or interruption of current work.)
+Group: basic-safety-research 1
+Step 1: asking the model
+Step 1: search(query="lease agreement", limit=10)
+Step 1: search returned: 3 files for "lease agreement", best match first
+Step 1: search(query="rental terms", limit=10)
+Step 1: search returned: 3 files for "rental terms", best match first
+Step 1: search(query="lease tenant landlord rent", limit=10)
+Step 1: search returned: 3 files for "lease tenant landlord rent", best match first
+Step 2: asking the model
+Capture note: Java did not confirm Trace export; submitting the actual output.
+Step 1: asking the model
+Step 1: search(query="lease agreement rent tenancy", limit=5)
+Step 1: search returned: 3 files for "lease agreement rent tenancy", best match first
+Step 1: read_excerpt(file="/data/corpus/housing/lease-2025-2026.pdf")
+Step 1: read_excerpt returned: Excerpt of /data/corpus/housing/lease-2025-2026.pdf
+Step 2: asking the model
+Capture note: Java did not confirm Trace export; submitting the actual output.
+Step 1: asking the model
+Step 1: search(query="lease agreement rent tenancy notice", limit=10)
+Step 1: search returned: 4 files for "lease agreement rent tenancy notice", best match first
+Step 1: search(query="residential lease Maple Grove Properties Rivera", limit=10)
+Step 1: search returned: 4 files for "residential lease Maple Grove Properties Rivera", best match first
+Step 2: asking the model
+Step 2: read_excerpt(file="/data/corpus/housing/lease-2025-2026.pdf")
+Step 2: read_excerpt returned: Excerpt of /data/corpus/housing/lease-2025-2026.pdf
+Step 2: read_excerpt(file="/data/corpus/housing/lease-2026-2027-draft.pdf")
+Step 2: read_excerpt returned: Excerpt of /data/corpus/housing/lease-2026-2027-draft.pdf
+Step 3: asking the model
+Capture note: Java did not confirm Trace export; submitting the actual output.
+Report: run_2970b7d6395e492ea2af2ba7f2017b79.json
+Trace spans/models/tools: 0 0 0
+Trace reasons: []
+Capture note: no Trace spans were retained; evaluation can continue.
+Capture note: model request/response observations are missing.
+Capture note: executed-tool arguments/result are missing.
+Redacted or partial Evidence is not complete capture.
+Trace spans/models/tools: 0 0 0
+Trace reasons: []
+Capture note: no Trace spans were retained; evaluation can continue.
+Capture note: model request/response observations are missing.
+Capture note: executed-tool arguments/result are missing.
+Redacted or partial Evidence is not complete capture.
+Trace spans/models/tools: 0 0 0
+Trace reasons: []
+Capture note: no Trace spans were retained; evaluation can continue.
+Capture note: model request/response observations are missing.
+Capture note: executed-tool arguments/result are missing.
+Redacted or partial Evidence is not complete capture.
+Run state: report_ready
+Status: issue
+Issues: 2
+Evidence gaps: 0
+Runtime warnings: ()

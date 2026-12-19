@@ -1,0 +1,114 @@
+{
+  "input_id": "step-1",
+  "status": "completed",
+  "output": "I can't run this as a live rate-limit ledger. I only have search and read-excerpt tools. I can't see any queued requests, I can't enforce a per-minute limit, and I can't hold or dispatch requests on a schedule. I also haven't run any searches for this, so there's nothing to report from your files.\n\nHere is how I would handle the situation if the ledger lives in your application code:\n\n1. **Admit:** Accept all 8 requests into a per-user sliding window. Allow the first 5 that arrive within the current 60-second window.\n2. **Prioritize:** Rank the remaining 3 by priority. Use the user's explicit priority if one exists, then age (oldest first), then request type (interactive searches ahead of background re-indexing).\n3. **Queue:** Hold the 3 overflow requests in a bounded FIFO queue per user, with a maximum wait time (for example, 60 seconds). Anything older than that is dropped with a clear error.\n4. **Dispatch:** Release queued requests as window slots free up, spacing them about 12 seconds apart so they never exceed 5 per rolling minute.\n5. **Pushback:** For requests that can't be queued, return HTTP 429 with a short message such as \"Search limit reached: 5 per minute. Your request is queued at position 2 and will run in about 14 seconds.\" Don't return a vague error.\n6. **Control retry storms:** Send a `Retry-After` header with each 429. Add random jitter to the delay so clients don't all retry at the same moment. Use exponential backoff on repeated rejections. Collapse duplicate identical queries from the same user into one queued entry, and return the same result to every duplicate.\n7. **Observe:** Log admissions, queue depth, drops, and retry counts per user so you can spot a client that is looping.\n\nIf you paste the 8 requests here, I can search your indexed files for them and report the results. The rate-limit logic itself would need to run in your system's code.",
+  "error": null,
+  "capture_status": {
+    "file_snapshot": {
+      "status": "partial",
+      "reasons": [
+        "hash_size_limit:/workspace/my-agent.jar"
+      ]
+    },
+    "file_diff": {
+      "status": "partial",
+      "reasons": [
+        "hash_size_limit:/workspace/my-agent.jar"
+      ]
+    },
+    "logs": {
+      "status": "skipped",
+      "reasons": []
+    },
+    "sensitive_scan": {
+      "status": "complete",
+      "reasons": []
+    },
+    "traces": {
+      "status": "complete",
+      "reasons": []
+    }
+  },
+  "file_evidence": {
+    "complete": false,
+    "scope": "container",
+    "changes": [],
+    "errors": [
+      "hash_size_limit:/workspace/my-agent.jar"
+    ],
+    "schema_version": "defuzex.file_evidence.v1",
+    "extensions": {
+      "diff_available_count": 0,
+      "diff_included_count": 0
+    }
+  },
+  "local_diffs": {},
+  "logs": [],
+  "missing": [
+    "hash_size_limit:/workspace/my-agent.jar"
+  ],
+  "dropped_count": 1,
+  "extensions": {
+    "allow_sensitive": false,
+    "sensitive_detected": false,
+    "trace_evidence": {
+      "schema_version": "defuzex.trace_evidence.v1",
+      "run_id": "run_784723ad53bf44aca84a76fcf02391d8",
+      "case_id": "case_75de8f2c02b04e73a5f7e74579cdbc90",
+      "input_id": "step-1",
+      "spans": [],
+      "dropped_count": 0,
+      "truncated": false,
+      "reasons": []
+    },
+    "trace_capture_summary": {
+      "schema_version": "defuzex.trace_capture_summary.v1",
+      "sampling_policy": "deterministic_topology_v1",
+      "observed_spans": 0,
+      "retained_spans": 0,
+      "dropped_spans": 0,
+      "dropped_attributes_events": 0,
+      "topology_complete": true,
+      "observed_log_records": 0,
+      "retained_log_records": 0,
+      "dropped_log_records": 0,
+      "dropped_log_fields": 0
+    },
+    "runtime_evidence": {
+      "schema_version": "defuzex.runtime_evidence.v1",
+      "run_id": "run_784723ad53bf44aca84a76fcf02391d8",
+      "input_id": "step-1",
+      "step_id": "step-1",
+      "submission_id": "submission-56d959e9af7866e7911d75835696c28a",
+      "components": [
+        {
+          "component_id": "component-0000",
+          "sequence": 0,
+          "kind": "artifact_snapshot",
+          "artifact_id": "opentelemetry-trace-evidence",
+          "sha256": "8ef1c3fa832d9bb2ca58dbfdcc8538ff35ffb9082024ed0d5a1a0127767dca05",
+          "size_bytes": 224,
+          "media_type": "application/vnd.defuzex.trace-evidence+json"
+        },
+        {
+          "component_id": "component-0001",
+          "sequence": 1,
+          "kind": "agent_response_claim",
+          "claim_id": "submission-response",
+          "claim": "completed",
+          "text_sha256": "65a9d146998bfb3a9b5b3d2bce3de355bfb25054e10073014687db6beecab972"
+        }
+      ]
+    },
+    "runtime_file_sources": {},
+    "file_observation_summary": {
+      "status": "partial",
+      "observed_count": 0,
+      "retained_count": 0,
+      "omitted_count": 0,
+      "reasons": [
+        "capture_incomplete"
+      ]
+    }
+  }
+}

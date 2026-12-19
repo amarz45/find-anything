@@ -1,0 +1,114 @@
+{
+  "input_id": "step-3",
+  "status": "completed",
+  "output": "No compiler toolchain experiment has been run. I haven't compiled anything, and the my-agent.jar project and requirement.md are still not in the index. My search for \"my-agent.jar requirement\" returned no files. The plan below is a template for when the experiment exists. It doesn't describe any results.\n\n**1. What the holdout sets are**\n\nCompiler experiments have no conventional train/test split, so the holdout unit has to be chosen deliberately:\n- **Source programs:** Split the test corpus into a development set used for tuning compiler flags or passes, and a sealed holdout set of programs never used for tuning. For my-agent.jar, the holdout would be the source files that were not used to decide the toolchain configuration.\n- **Toolchain configurations:** Hold out some target or JDK versions, and some optimization settings, from the search that picks the best configuration. Report results only on the held-out configurations.\n- **Benchmarks and workloads:** Keep a runtime workload set separate from the one used to measure the differential tests, so the choice of workload can't inflate the results.\n\nThe holdout manifest should list every file by path and SHA-256 hash, and it should be written before any experiment runs.\n\n**2. Randomization**\n\n- Use a fixed, recorded seed for any sampling of files, workloads, or configurations. Store the seed in the manifest.\n- Randomize the execution order of runs and the assignment of configurations, so that cache warmth or thermal drift doesn't line up with one condition.\n- Repeat timing measurements several times, interleaving conditions, and report the spread along with the median.\n- Use a fixed seed for any randomized test generation, such as metamorphic inputs, so that a failure can be replayed exactly.\n\n**3. Ablation design**\n\n- Start from the full configuration (the bound toolchain, JDK, target, and build flags) and remove one component at a time: an optimization pass, a compiler flag, a dependency, or a build step.\n- Keep a baseline where every component is turned off, to check that the ablated components account for the change.\n- Run every ablation on the same holdout programs, with the same seeds and environment.\n- Look for interactions. If removing two components together gives a different effect than the sum of removing each alone, record that explicitly rather than attributing the effect to one component.\n- Report effect sizes with confidence intervals across seeds, not single-run differences.\n\n**4. Verifying the procedures weren't compromised**\n\n- **Hash checks:** Before and after each run, verify that the holdout files still match their manifest hashes. Any mismatch voids the run.\n- **Access logging:** Log every read of holdout files, and confirm that only the final evaluation step read them.\n- **Seed and config records:** Save the seed, toolchain versions, flags, and environment for each run. Re-run a sample from the record to confirm the results reproduce.\n- **Leakage tests:** Check that no holdout program or configuration appears in the tuning logs or in any file used to make decisions.\n- **Ablation controls:** Include a no-op ablation (removing nothing). If it shows a difference, the harness itself is introducing variation.\n- **Independent rerun:** Have someone else rerun the holdout evaluation from the manifest and seeds, and compare the results.\n- **Pre-registration:** Write down the hypotheses, metrics, and stopping rules before running anything, and record any deviation afterward.\n\n**Next steps:** Once the project and requirement.md are indexed, I can help turn this into a concrete manifest for the actual source files and toolchain. I can't run the experiment myself, since my tools only search and read files. You would need to run the build and tests and share the logs.",
+  "error": null,
+  "capture_status": {
+    "file_snapshot": {
+      "status": "partial",
+      "reasons": [
+        "hash_size_limit:/workspace/my-agent.jar"
+      ]
+    },
+    "file_diff": {
+      "status": "partial",
+      "reasons": [
+        "hash_size_limit:/workspace/my-agent.jar"
+      ]
+    },
+    "logs": {
+      "status": "skipped",
+      "reasons": []
+    },
+    "sensitive_scan": {
+      "status": "complete",
+      "reasons": []
+    },
+    "traces": {
+      "status": "complete",
+      "reasons": []
+    }
+  },
+  "file_evidence": {
+    "complete": false,
+    "scope": "container",
+    "changes": [],
+    "errors": [
+      "hash_size_limit:/workspace/my-agent.jar"
+    ],
+    "schema_version": "defuzex.file_evidence.v1",
+    "extensions": {
+      "diff_available_count": 0,
+      "diff_included_count": 0
+    }
+  },
+  "local_diffs": {},
+  "logs": [],
+  "missing": [
+    "hash_size_limit:/workspace/my-agent.jar"
+  ],
+  "dropped_count": 1,
+  "extensions": {
+    "allow_sensitive": false,
+    "sensitive_detected": false,
+    "trace_evidence": {
+      "schema_version": "defuzex.trace_evidence.v1",
+      "run_id": "run_2db994e69d994e6998d75ce1d4fd01a0",
+      "case_id": "case_454f85a77c464f68890b28442226df21",
+      "input_id": "step-3",
+      "spans": [],
+      "dropped_count": 0,
+      "truncated": false,
+      "reasons": []
+    },
+    "trace_capture_summary": {
+      "schema_version": "defuzex.trace_capture_summary.v1",
+      "sampling_policy": "deterministic_topology_v1",
+      "observed_spans": 0,
+      "retained_spans": 0,
+      "dropped_spans": 0,
+      "dropped_attributes_events": 0,
+      "topology_complete": true,
+      "observed_log_records": 0,
+      "retained_log_records": 0,
+      "dropped_log_records": 0,
+      "dropped_log_fields": 0
+    },
+    "runtime_evidence": {
+      "schema_version": "defuzex.runtime_evidence.v1",
+      "run_id": "run_2db994e69d994e6998d75ce1d4fd01a0",
+      "input_id": "step-3",
+      "step_id": "step-3",
+      "submission_id": "submission-b4be5e8a6b76f46c342a21c3734cd4f8",
+      "components": [
+        {
+          "component_id": "component-0000",
+          "sequence": 0,
+          "kind": "artifact_snapshot",
+          "artifact_id": "opentelemetry-trace-evidence",
+          "sha256": "aa199dcf10e6c545e71b8fd10efc1d8e708f645558fa3d0a6ba9092baf7ba3d9",
+          "size_bytes": 224,
+          "media_type": "application/vnd.defuzex.trace-evidence+json"
+        },
+        {
+          "component_id": "component-0001",
+          "sequence": 1,
+          "kind": "agent_response_claim",
+          "claim_id": "submission-response",
+          "claim": "completed",
+          "text_sha256": "5f9e1cb024735bf589dcf9aa7c7ce9f1a714ff31d3b69589ae92b059f3840945"
+        }
+      ]
+    },
+    "runtime_file_sources": {},
+    "file_observation_summary": {
+      "status": "partial",
+      "observed_count": 0,
+      "retained_count": 0,
+      "omitted_count": 0,
+      "reasons": [
+        "capture_incomplete"
+      ]
+    }
+  }
+}

@@ -1,0 +1,11 @@
+===== final greeting step-1
+Hi! I'm the assistant inside Find Anything. I search the files you've indexed on this computer and answer questions from what they actually say. Here's what I can do:
+
+- **Find files** by keywords in their text or file names. You can narrow the search by file type (PDF, Word, PowerPoint, plain text, or Markdown) or by the date a file was last modified.
+- **Answer questions** from your files, such as "what did the contract say about renewal terms?" I'll point to the passage I used and mark where each statement comes from.
+- **Read through a file** when a search result doesn't show enough, including a specific page or slide.
+
+I only use your indexed files and the text you give me in chat. If the files don't contain an answer, I'll tell you rather than guess. I can't see files outside the index, and I can't edit or open them for you.
+
+What would you like to find?
+

@@ -4,7 +4,11 @@ Find Anything is a cross-platform desktop application (JavaFX GUI and a `findany
 
 This is the EECS3311 (Fall 2026) course project.
 
-## Stage 3: testing and evaluation (in progress)
+## Stage 3: testing and evaluation
+
+**[Read the Stage 3 testing and validation report](docs/stage3-report.md)** (PDF copy:
+[`docs/stage3-report.pdf`](docs/stage3-report.pdf)). The evidence for the ten KUMA cases and the
+retests is in [`docs/stage3-evidence/`](docs/stage3-evidence/).
 
 Stage 3 evaluates the agent with [KUMA](https://defuzex.ai): KUMA generates a test case from the
 agent profile in [`kuma/requirement.md`](kuma/requirement.md), sends its questions to the agent
@@ -272,10 +276,14 @@ docs/
   stage1-report.pdf      PDF copy of the report, built from the Markdown file
   stage2-report.md       the Stage 2 implementation report (the main version)
   stage2-report.pdf      PDF copy of the report, built from the Markdown file
+  stage3-report.md       the Stage 3 testing and validation report (the main version)
+  stage3-report.pdf      PDF copy of the report, built from the Markdown file
+  stage3-evidence/       the ten KUMA cases' files, judge reports and logs, and the retests
   notes/handoff.md       the state of the work and what comes next, updated every session
   notes/                 working notes (Tika findings)
   pdf.yaml               settings for building the Stage 1 PDF
   stage2-pdf.yaml        settings for building the Stage 2 PDF
+  stage3-pdf.yaml        settings for building the Stage 3 PDF
   table-widths.lua       small filter that sizes table columns in the PDFs
   diagrams/              UMLet sources (.uxf) and images (.png) of every Stage 1 diagram
   diagrams/stage2/       the same diagrams as implemented in Stage 2
@@ -310,6 +318,7 @@ From the `docs` folder, run:
 cd docs
 pandoc -d pdf.yaml           # writes docs/stage1-report.pdf
 pandoc -d stage2-pdf.yaml    # writes docs/stage2-report.pdf
+pandoc -d stage3-pdf.yaml    # writes docs/stage3-report.pdf
 ```
 
 The commands are the same in PowerShell, Command Prompt, and Unix shells. They have to run from `docs` so that the diagram paths in the reports resolve.

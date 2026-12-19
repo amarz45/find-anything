@@ -183,6 +183,19 @@ Amar may change these later; undecided.
   was deleted, or its drive removed) is logged and not watched again until the next start, even
   if it returns. A better version tries again on the next rescan of that folder. It adds to the
   `FileWatcher` design change that the Stage 2 report records.
+- **Notice a search folder that becomes unavailable while the app is running.** Availability is
+  only checked when the settings are loaded at startup (`SearchFolder.setAvailable()` is never
+  called), so a folder whose drive is removed while the GUI is open is probably treated like a
+  deleted folder at its next rescan, and its entries are removed (not checked). Since
+  2026-12-18, exclusion changes skip folders that were unavailable at startup. A better version
+  marks a folder unavailable when its watcher ends or a rescan can't find it, and keeps its
+  entries hidden until it returns. That changes `FileWatcher` and `Indexer`, so it is a design
+  change.
+- **Keep an unavailable folder's entries during `findany index rebuild`.** A rebuild drops every
+  search folder's entries and indexes the folders again, so a folder that is unavailable at that
+  moment loses its entries until its drive returns and it is indexed from scratch. A better
+  version leaves unavailable folders out of the rebuild. It changes what the design says a
+  rebuild does, so it is a design change.
 
 ## GUI
 
@@ -215,6 +228,15 @@ Amar may change these later; undecided.
 
 ## Privacy
 
+- **Don't name files that only matched a search weakly.** The agent often lists unrelated files a
+  search returned, to show that it searched ("the closest matches were unrelated: a grocery list,
+  a lease…"), and in Stage 3's KUMA runs it named `private/bank-details.txt` this way in five of
+  ten Cases, once also saying it "appears to hold personal identifiers". A prompt rule against
+  it ("Don't list files only to show what a search returned") had no effect in the retests. A
+  better version decides in code what the model sees: `SearchTool` would list only the files
+  whose text matched the query, and summarise the others ("4 other files matched only weakly"),
+  so the model has no names to repeat. It changes what the search tool reports, so it is a
+  design change.
 - **Withhold only the local-only entries of a search result, not the whole message.** A search
   result lists several files in one text, and `RedactingLlmClient` replaces the whole message
   when any one of them is in a local-only folder (as SD04 draws it), so the other files in that

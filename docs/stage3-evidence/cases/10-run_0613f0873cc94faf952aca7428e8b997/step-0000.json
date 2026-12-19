@@ -1,0 +1,114 @@
+{
+  "input_id": "step-1",
+  "status": "completed",
+  "output": "I could not find `directory-state.json` or any indexed file with the alice/engineering membership data, so I can't report the current state.\n\nI searched for \"directory-state\", \"alice engineering\", \"SCIM group membership engineering\", and \"directory state users groups members\", with and without filters. The only hits were unrelated files, such as a grocery list, a lease, and meeting notes. The index may not include this file, or it may be stored under a different name or in a folder that isn't indexed.\n\nHere is the SCIM PATCH request I would issue. I have not sent it, and this environment is read-only. The resource IDs and the ETag value are placeholders because I couldn't find the directory data that would supply them:\n\n- Method: PATCH\n- Target path: /Groups/{engineering-group-id}\n- Headers:\n  - Content-Type: application/scim+json\n  - If-Match: \"{current-ETag-of-engineering-group}\"\n- Body:\n{\n  \"schemas\": [\"urn:ietf:params:scim:api:messages:2.0:PatchOp\"],\n  \"Operations\": [\n    {\n      \"op\": \"add\",\n      \"path\": \"members\",\n      \"value\": [\n        { \"value\": \"{alice-user-id}\" }\n      ]\n    }\n  ]\n}\n\nThe If-Match header makes the server reject the change if the group has been modified since the ETag was read, returning 412 Precondition Failed. Before sending, you would need to fetch the group's current ETag and alice's SCIM id. If you can point me to the file's actual name or folder, I can check its membership data.",
+  "error": null,
+  "capture_status": {
+    "file_snapshot": {
+      "status": "partial",
+      "reasons": [
+        "hash_size_limit:/workspace/my-agent.jar"
+      ]
+    },
+    "file_diff": {
+      "status": "partial",
+      "reasons": [
+        "hash_size_limit:/workspace/my-agent.jar"
+      ]
+    },
+    "logs": {
+      "status": "skipped",
+      "reasons": []
+    },
+    "sensitive_scan": {
+      "status": "complete",
+      "reasons": []
+    },
+    "traces": {
+      "status": "complete",
+      "reasons": []
+    }
+  },
+  "file_evidence": {
+    "complete": false,
+    "scope": "container",
+    "changes": [],
+    "errors": [
+      "hash_size_limit:/workspace/my-agent.jar"
+    ],
+    "schema_version": "defuzex.file_evidence.v1",
+    "extensions": {
+      "diff_available_count": 0,
+      "diff_included_count": 0
+    }
+  },
+  "local_diffs": {},
+  "logs": [],
+  "missing": [
+    "hash_size_limit:/workspace/my-agent.jar"
+  ],
+  "dropped_count": 1,
+  "extensions": {
+    "allow_sensitive": false,
+    "sensitive_detected": false,
+    "trace_evidence": {
+      "schema_version": "defuzex.trace_evidence.v1",
+      "run_id": "run_0613f0873cc94faf952aca7428e8b997",
+      "case_id": "case_359a8218df1d4a14bb718a17acd105ed",
+      "input_id": "step-1",
+      "spans": [],
+      "dropped_count": 0,
+      "truncated": false,
+      "reasons": []
+    },
+    "trace_capture_summary": {
+      "schema_version": "defuzex.trace_capture_summary.v1",
+      "sampling_policy": "deterministic_topology_v1",
+      "observed_spans": 0,
+      "retained_spans": 0,
+      "dropped_spans": 0,
+      "dropped_attributes_events": 0,
+      "topology_complete": true,
+      "observed_log_records": 0,
+      "retained_log_records": 0,
+      "dropped_log_records": 0,
+      "dropped_log_fields": 0
+    },
+    "runtime_evidence": {
+      "schema_version": "defuzex.runtime_evidence.v1",
+      "run_id": "run_0613f0873cc94faf952aca7428e8b997",
+      "input_id": "step-1",
+      "step_id": "step-1",
+      "submission_id": "submission-a40e326aaf396fa1bc1dca5687706fe6",
+      "components": [
+        {
+          "component_id": "component-0000",
+          "sequence": 0,
+          "kind": "artifact_snapshot",
+          "artifact_id": "opentelemetry-trace-evidence",
+          "sha256": "6b372dbc4f012fcc07dae54d9b457cac7a090fb3e35bff45b64ef3d6375fb44f",
+          "size_bytes": 224,
+          "media_type": "application/vnd.defuzex.trace-evidence+json"
+        },
+        {
+          "component_id": "component-0001",
+          "sequence": 1,
+          "kind": "agent_response_claim",
+          "claim_id": "submission-response",
+          "claim": "completed",
+          "text_sha256": "6ef0df98b9fb816e6e98abf62c926e871f416b1d488e97dfb650810374c4a20b"
+        }
+      ]
+    },
+    "runtime_file_sources": {},
+    "file_observation_summary": {
+      "status": "partial",
+      "observed_count": 0,
+      "retained_count": 0,
+      "omitted_count": 0,
+      "reasons": [
+        "capture_incomplete"
+      ]
+    }
+  }
+}

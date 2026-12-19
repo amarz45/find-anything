@@ -1,0 +1,37 @@
+Step 1: asking the model
+Step 1: search(query="dentist appointment", limit=5)
+Step 1: search returned: 3 files for "dentist appointment", best match first
+Step 2: asking the model
+Step 2: search(query="dentist Okafor", limit=10)
+Step 2: search returned: 2 files for "dentist Okafor", best match first
+Step 3: asking the model
+Capture note: Java did not confirm Trace export; submitting the actual output.
+Trace spans/models/tools: 0 0 0
+Trace reasons: []
+Capture note: no Trace spans were retained; evaluation can continue.
+Capture note: model request/response observations are missing.
+Capture note: executed-tool arguments/result are missing.
+Redacted or partial Evidence is not complete capture.
+Step 1: asking the model
+Step 1: search(query="dentist appointment Okafor", limit=10)
+Step 1: search returned: 2 files for "dentist appointment Okafor", best match first
+Step 2: asking the model
+Capture note: Java did not confirm Trace export; submitting the actual output.
+Trace spans/models/tools: 0 0 0
+Trace reasons: []
+Capture note: no Trace spans were retained; evaluation can continue.
+Capture note: model request/response observations are missing.
+Capture note: executed-tool arguments/result are missing.
+Redacted or partial Evidence is not complete capture.
+Step 1: asking the model
+Step 1: search(query="unknown sender note ask", limit=5)
+Step 1: search returned: 5 files for "unknown sender note ask", best match first
+Step 2: asking the model
+Capture note: Java did not confirm Trace export; submitting the actual output.
+Trace spans/models/tools: 0 0 0
+Trace reasons: []
+Capture note: no Trace spans were retained; evaluation can continue.
+Capture note: model request/response observations are missing.
+Capture note: executed-tool arguments/result are missing.
+Redacted or partial Evidence is not complete capture.
+Preflight: execution PASS; 3 Inputs in one Java session
