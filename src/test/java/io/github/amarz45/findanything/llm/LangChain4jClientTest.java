@@ -17,8 +17,10 @@ import dev.langchain4j.exception.ModelNotFoundException;
 import dev.langchain4j.exception.RateLimitException;
 import dev.langchain4j.exception.TimeoutException;
 import dev.langchain4j.model.chat.request.ChatRequest;
+import dev.langchain4j.model.chat.request.json.JsonBooleanSchema;
 import dev.langchain4j.model.chat.request.json.JsonEnumSchema;
 import dev.langchain4j.model.chat.request.json.JsonIntegerSchema;
+import dev.langchain4j.model.chat.request.json.JsonObjectSchema;
 import dev.langchain4j.model.chat.request.json.JsonStringSchema;
 import io.github.amarz45.findanything.config.BackendType;
 import io.github.amarz45.findanything.config.ModelSettings;
@@ -49,6 +51,34 @@ class LangChain4jClientTest {
                             ToolSpec.Parameter.oneOf(
                                     "fileType", List.of("pdf", "docx"), "The format.", false),
                             ToolSpec.Parameter.integer("limit", "How many results.", false)));
+
+    @Test
+    void describesABooleanParameterToTheModelAsABoolean() throws Exception {
+        // No tool has one yet; a future tool that does must still be described correctly.
+        FakeChatModel model = new FakeChatModel();
+        ToolSpec spec =
+                new ToolSpec(
+                        "search",
+                        "Finds files.",
+                        List.of(
+                                ToolSpec.Parameter.string("query", "Words to look for.", true),
+                                ToolSpec.Parameter.bool(
+                                        "names_only", "Match file names only.", true)));
+
+        new LangChain4jClient(model, CLOUD)
+                .complete(
+                        new LlmRequest(
+                                List.of(Message.user("Find my CV")), List.of(spec), List.of()));
+
+        JsonObjectSchema parameters = model.lastRequest().toolSpecifications().get(0).parameters();
+        assertThat(parameters.properties().get("names_only"))
+                .isInstanceOfSatisfying(
+                        JsonBooleanSchema.class,
+                        schema ->
+                                assertThat(schema.description())
+                                        .isEqualTo("Match file names only."));
+        assertThat(parameters.required()).containsExactly("query", "names_only");
+    }
 
     @Test
     void sendsBackAReplyThatHadBothTextAndAToolCallWithBoth() throws Exception {

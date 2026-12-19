@@ -32,6 +32,7 @@ import java.io.PrintWriter;
 import java.io.StringReader;
 import java.io.StringWriter;
 import java.io.UncheckedIOException;
+import java.io.Writer;
 import java.nio.file.FileSystems;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -362,6 +363,41 @@ class CliAppTest {
         assertThat(noId.exitCode()).isEqualTo(1);
         assertThat(noId.out()).isEmpty();
         assertThat(noId.err()).contains("needs a text \"id\" and a text \"input\"");
+    }
+
+    @Test
+    void evalSessionStopsWithAnErrorWhenTheRunnerClosesItsOutput() throws Exception {
+        // PrintWriter doesn't throw when its stream fails; it only records the error.
+        Writer closedPipe =
+                new Writer() {
+                    @Override
+                    public void write(char[] buffer, int offset, int length) throws IOException {
+                        throw new IOException("Broken pipe");
+                    }
+
+                    @Override
+                    public void flush() throws IOException {
+                        throw new IOException("Broken pipe");
+                    }
+
+                    @Override
+                    public void close() {}
+                };
+        StringWriter err = new StringWriter();
+
+        int code =
+                new CliApp(service)
+                        .run(
+                                new String[] {"--eval-session"},
+                                new BufferedReader(
+                                        new StringReader(
+                                                "{\"id\":\"1\",\"input\":\"hi\",\"otlp\":{}}\n"
+                                                        + "{\"id\":\"2\",\"input\":\"hi\",\"otlp\":{}}\n")),
+                                new PrintWriter(closedPipe),
+                                new PrintWriter(err, true));
+
+        assertThat(code).isEqualTo(1);
+        assertThat(err.toString()).contains("The evaluation runner closed standard output.");
     }
 
     @Test

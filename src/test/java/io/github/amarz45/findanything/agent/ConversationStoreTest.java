@@ -129,7 +129,8 @@ class ConversationStoreTest {
                       { "id" : null, "name" : "read_excerpt", "arguments" : { "page" : 2 } }
                     ] },
                     { "role" : "TOOL", "content" : "ends August 31",
-                      "toolCallId" : "call-1", "toolName" : "search" },
+                      "toolCallId" : "call-1", "toolName" : "search",
+                      "sourceFiles" : [ "/home/u/Documents/lease.pdf", "/home/u/private/notes.txt" ] },
                     { "role" : "ASSISTANT", "content" : "On August 31, 2026." }
                   ],
                   "lastResults" : [ ]
@@ -150,6 +151,24 @@ class ConversationStoreTest {
         assertThat(messages.get(1).toolCalls().get(1).id()).isNull();
         assertThat(messages.get(2).content()).isEqualTo("ends August 31");
         assertThat(messages.get(2).toolName()).isEqualTo("search");
+        // RedactingLlmClient decides from these whether a tool result is withheld from a cloud
+        // model, so they must come back as they were saved.
+        assertThat(messages.get(2).sourceFiles())
+                .containsExactly(
+                        Path.of("/home/u/Documents/lease.pdf"),
+                        Path.of("/home/u/private/notes.txt"));
+    }
+
+    @Test
+    void aFileThatIsValidJsonButNotAConversationIsSkippedAndReported() throws Exception {
+        store.save(conversation("kept", LOCAL));
+        Files.writeString(directory.resolve("list.json"), "[ \"not\", \"a\", \"conversation\" ]");
+
+        assertThat(store.listAll()).extracting(Conversation::getId).containsExactly("kept");
+        assertThatThrownBy(() -> store.load("list"))
+                .isInstanceOf(IOException.class)
+                .hasMessageContaining(directory.resolve("list.json").toString())
+                .hasMessageContaining("isn't a JSON object");
     }
 
     @Test
