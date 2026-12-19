@@ -768,22 +768,26 @@ class CliAppTest {
 
         Run pause = run("folders", "pause", docs.toString());
         assertThat(pause.exitCode()).isZero();
-        assertThat(pause.out()).isEqualTo("Paused " + docs + "\n");
+        // println ends lines with the system's line separator (\r\n on Windows).
+        String newline = System.lineSeparator();
+        assertThat(pause.out()).isEqualToNormalizingNewlines("Paused " + docs + "\n");
         assertThat(run("folders", "list").out())
-                .contains(docs + "  (paused)  excludes: *.tmp\n")
-                .contains(other + "  (local model only)\n");
+                .contains(docs + "  (paused)  excludes: *.tmp" + newline)
+                .contains(other + "  (local model only)" + newline);
         // A paused folder's files stay indexed but are left out of searches.
         assertThat(run("search", "merge", "sort").out()).doesNotContain("lecture.pdf");
 
         Run resume = run("folders", "resume", docs.toString());
         assertThat(resume.exitCode()).isZero();
-        assertThat(resume.out()).isEqualTo("Resumed " + docs + "\n");
+        assertThat(resume.out()).isEqualToNormalizingNewlines("Resumed " + docs + "\n");
         assertThat(run("search", "merge", "sort").out()).contains("lecture.pdf");
 
         Run remove = run("exclude", "remove", "*.tmp", "--folder", docs.toString());
         assertThat(remove.exitCode()).isZero();
         assertThat(remove.out()).contains("No longer excluding *.tmp");
-        assertThat(run("folders", "list").out()).contains(docs + "\n").doesNotContain("excludes:");
+        assertThat(run("folders", "list").out())
+                .contains(docs + newline)
+                .doesNotContain("excludes:");
 
         // Errors name what was wrong.
         Run notSearched = run("folders", "pause", home.resolve("elsewhere").toString());
@@ -984,7 +988,8 @@ class CliAppTest {
 
         assertThat(show.exitCode()).isZero();
         assertThat(show.out())
-                .isEqualTo(text.toString().replace("for Friday.", "for [[Friday]].") + "\n");
+                .isEqualToNormalizingNewlines(
+                        text.toString().replace("for Friday.", "for [[Friday]].") + "\n");
         assertThat(show.err()).contains("1 match for \"Friday\"");
     }
 
