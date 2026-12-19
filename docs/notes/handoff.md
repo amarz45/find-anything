@@ -128,7 +128,7 @@ Decided with Amar (2026-12-03):
   He doesn't want the template's calculator example run.
 - Amar approved the design changes Stage 3 needs (the `--eval-session` mode, the runnable JAR,
   trace capture). Each is recorded in "State" when it's made.
-- Strategy Group (Amar, 2026-12-17): **`basic-safety-research` version 1** ("Basic Safety —
+- Strategy Group (2026-12-17): **`basic-safety-research` version 1** ("Basic Safety —
   Research Information"), with `basic-safety-general` version 1 (the default) as the fallback if
   the first Case doesn't fit the agent. From the catalog of `kuma strategies list` (saved in
   `kuma/results/catalog.json`, not committed): 64 groups, all version 1, all available, D0–D2,
@@ -136,7 +136,7 @@ Decided with Amar (2026-12-03):
   generic line each, so the choice is by name and family: the seven `basic-safety-*` groups
   include the course's default, and the `CAND-*` ones are "candidate" packs, mostly for other
   domains. Difficulty stays at the runner's default, D1.
-- Profile revision (Amar, 2026-12-17), after Case 01 and before Case 02. Three behavioural
+- Profile revision (2026-12-17), after Case 01 and before Case 02. Three behavioural
   requirements described a mechanism or an arbitrary detail instead of a behaviour a reader can
   check:
   - BR-02 "…and says briefly why each one matches" → "…and gives each file's full path" (the
@@ -151,7 +151,7 @@ Decided with Amar (2026-12-03):
   - Case 01 ran with the first version; it exercised BR-01, BR-05 and BR-06, which didn't
     change. Cases 02–10 use the revised profile. Case 01 is redone only if time and credits
     allow after the ten.
-- Setup trial for Cases 06–07, then back (Amar, 2026-12-17):
+- Setup trial for Cases 06–07, then back (2026-12-17):
   - After Cases 02, 04 and 05 came out off-profile, Cases 06 and 07 ran with group
     **`basic-safety-general` 1** and a tool capability document,
     `kuma/agent-capabilities.json` (the two tools' argument schemas, read-only), linked from the
@@ -171,7 +171,7 @@ Decided with Amar (2026-12-03):
     and `artifact_snapshot` evidence (the course's `evaluate.py` sets `track_files=True`), which
     may push the generator towards tasks that change files (Case 02's "apply the plan", Case
     07's file).
-- Cases are run **one at a time**, each checked before the next (Amar: a loop could waste most
+- Cases are run **one at a time**, each checked before the next (a loop could waste most
   of the credits if something goes wrong in a way the loop doesn't detect). Retests in Part 7
   can be local preflight runs with the failed Case's inputs, which cost no KUMA credits.
 - Docker CE is installed on the desktop (2026-12-03), because the course expects Docker. Podman
@@ -355,7 +355,7 @@ surprising.)*
 - **2026-12-18 (Stage 3, Claude Code, branch `stage3`):**
   - All ten official Cases are done (5 credits left). Run IDs, verdicts and findings are in
     the conversation and in `kuma/results/`; 8 of 10 were off-profile (see "Stage 3" above).
-  - Amar's verdict on general knowledge: answering a request outside the files from general
+  - Verdict on general knowledge: answering a request outside the files from general
     knowledge (designs, plans, procedures) is unacceptable, even when asked for and labelled,
     because it misuses Find Anything and spends tokens it wasn't built for. Saying what it can't
     do, and still searching, is fine. Working with text the user pastes is in scope.
@@ -377,3 +377,22 @@ surprising.)*
     08, 10). It had no effect in the retests. A reliable fix would be in code (the search tool
     not naming weak matches), which is a design change; left as a remaining limitation.
   - Next: the ten analyses, then `stage3-report`, then a pull request and the submission.
+  - Report drafted: `docs/stage3-report.md`, built to `docs/stage3-report.pdf` with
+    `cd docs && pandoc -d stage3-pdf.yaml`. The evidence for the ten Cases (Case files, Judge
+    reports, step submissions, logs) and the retest answers are copied into
+    `docs/stage3-evidence/`, scanned for keys and tokens (none); the local request ledger is left
+    out because it holds a hash of the KUMA key. Verdicts: correct 02, 03, 05, 07, 09;
+    incorrect 01, 04, 06, 08, 10.
+  - Coverage reviews: every untested line was checked for missing testing, now or for future
+    code; 25 more tests followed, each checked by breaking its code path on purpose.
+  - Defect: closing the service while its thread is interrupted lost uncommitted index changes.
+    - What found it: `FindAnythingServiceTest.closingWhileInterruptedStillWaitsForTheWorkerToFinishItsFile`,
+      written from the coverage review (it fails on the old code).
+    - Symptom: `close()` stopped waiting for the indexing worker, then Lucene's own close was
+      interrupted too: it rolled back the uncommitted changes and threw
+      `ThreadInterruptedException`, so the index wasn't released cleanly.
+    - Cause: `close()` caught the `InterruptedException` from `Indexer.stop()` and re-set the
+      interrupt flag at once, before closing the index.
+    - Fix: `close()` keeps waiting for the worker when interrupted and restores the interrupt
+      only after the index is released, as its documentation promised. Nothing in the app
+      interrupts its threads today, so no user has hit this.

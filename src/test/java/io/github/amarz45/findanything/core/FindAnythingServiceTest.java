@@ -14,6 +14,7 @@ import io.github.amarz45.findanything.config.ModelSettings;
 import io.github.amarz45.findanything.config.SettingsStore;
 import io.github.amarz45.findanything.indexing.ChangeQueue;
 import io.github.amarz45.findanything.indexing.Chunker;
+import io.github.amarz45.findanything.indexing.ExtractedDocument;
 import io.github.amarz45.findanything.indexing.IndexStatus;
 import io.github.amarz45.findanything.indexing.IndexerState;
 import io.github.amarz45.findanything.indexing.IsolatedTextExtractor;
@@ -37,6 +38,7 @@ import io.github.amarz45.findanything.storage.ExtractionStatus;
 import io.github.amarz45.findanything.storage.IndexMode;
 import io.github.amarz45.findanything.storage.InvalidFiltersException;
 import io.github.amarz45.findanything.storage.SearchFilters;
+import io.github.amarz45.findanything.storage.SearchIndex;
 import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -51,7 +53,9 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CompletionException;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
 import org.junit.jupiter.api.Test;
@@ -60,6 +64,82 @@ import org.junit.jupiter.api.io.TempDir;
 class FindAnythingServiceTest {
 
     static final Path CORPUS = Path.of("testdata", "corpus").toAbsolutePath();
+
+    @Test
+    void searchingOrChangingFoldersBeforeTheIndexIsOpenIsRefused() throws Exception {
+        try (FindAnythingService service = service(home.resolve("app"), new ScriptedExtractor())) {
+            assertThatThrownBy(() -> service.search("budget", SearchFilters.NONE, 5))
+                    .isInstanceOf(IllegalStateException.class)
+                    .hasMessageContaining("not open");
+            assertThatThrownBy(() -> service.addSearchFolder(home))
+                    .isInstanceOf(IllegalStateException.class)
+                    .hasMessageContaining("not open");
+            assertThatThrownBy(service::loadEmbeddingModel)
+                    .isInstanceOf(IllegalStateException.class)
+                    .hasMessageContaining("not open");
+        }
+    }
+
+    @Test
+    void closingWhileInterruptedStillWaitsForTheWorkerToFinishItsFile() throws Exception {
+        Path docs = Files.createDirectories(home.resolve("docs"));
+        Path budget = docs.resolve("budget.txt");
+        Files.writeString(budget, "Total approved budget is $48,500.");
+        CountDownLatch extracting = new CountDownLatch(1);
+        CountDownLatch release = new CountDownLatch(1);
+        // An extractor that holds the worker in the middle of a file until the test releases it.
+        TextExtractor slow =
+                new TextExtractor() {
+                    @Override
+                    public ExtractedDocument extract(Path file) throws IOException {
+                        extracting.countDown();
+                        try {
+                            release.await();
+                        } catch (InterruptedException e) {
+                            Thread.currentThread().interrupt();
+                        }
+                        return new ExtractedDocument(
+                                "text/plain", List.of(Files.readString(file)), false, false);
+                    }
+
+                    @Override
+                    public void close() {}
+                };
+        Path appData = home.resolve("app");
+        FindAnythingService service = service(appData, slow);
+        assertThat(service.open(false)).isEqualTo(IndexMode.WRITER);
+        service.addSearchFolder(docs);
+        assertThat(extracting.await(30, TimeUnit.SECONDS)).isTrue();
+
+        // Once this thread is waiting inside close(), let the worker finish its file.
+        Thread closing = Thread.currentThread();
+        Thread releaser =
+                new Thread(
+                        () -> {
+                            while (closing.getState() != Thread.State.WAITING
+                                    && closing.getState() != Thread.State.TIMED_WAITING) {
+                                Thread.onSpinWait();
+                            }
+                            release.countDown();
+                        });
+        releaser.setDaemon(true);
+        releaser.start();
+
+        closing.interrupt(); // as if the caller's task had been cancelled
+        try {
+            service.close();
+            // The interrupt isn't lost: the caller still sees it.
+            assertThat(Thread.interrupted()).isTrue();
+        } finally {
+            Thread.interrupted();
+            release.countDown();
+        }
+
+        // close() released the index only after the worker had stored and committed the file.
+        try (SearchIndex index = SearchIndex.open(appData.resolve("index"))) {
+            assertThat(index.getFile(budget)).isPresent();
+        }
+    }
 
     /** The highlighted parts of the text, in order. */
     static List<String> highlighted(String text, String highlight) {

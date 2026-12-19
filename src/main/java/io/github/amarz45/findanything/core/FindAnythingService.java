@@ -259,33 +259,47 @@ public final class FindAnythingService implements AutoCloseable {
         }
     }
 
-    /** Stops the worker (finishing its current file and committing), then releases the index. */
+    /**
+     * Stops the worker (finishing its current file and committing), then releases the index. If the
+     * calling thread is interrupted, it still waits for the worker, so nothing uncommitted is lost;
+     * the interrupt is restored once the index is released.
+     */
     @Override
     public synchronized void close() throws IOException {
-        if (fileWatcher != null) {
-            fileWatcher.stop();
-            fileWatcher = null;
-        }
-        if (indexer != null) {
-            try {
-                indexer.stop();
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-            }
-            indexer = null;
-        }
-        if (refresher != null) {
-            refresher.shutdownNow();
-            refresher = null;
-        }
-        backgroundExecutor.shutdown();
+        boolean interrupted = Thread.interrupted();
         try {
-            if (searchIndex != null) {
-                searchIndex.close();
-                searchIndex = null;
+            if (fileWatcher != null) {
+                fileWatcher.stop();
+                fileWatcher = null;
+            }
+            if (indexer != null) {
+                while (true) {
+                    try {
+                        indexer.stop();
+                        break;
+                    } catch (InterruptedException e) {
+                        interrupted = true;
+                    }
+                }
+                indexer = null;
+            }
+            if (refresher != null) {
+                refresher.shutdownNow();
+                refresher = null;
+            }
+            backgroundExecutor.shutdown();
+            try {
+                if (searchIndex != null) {
+                    searchIndex.close();
+                    searchIndex = null;
+                }
+            } finally {
+                textExtractor.close();
             }
         } finally {
-            textExtractor.close();
+            if (interrupted) {
+                Thread.currentThread().interrupt();
+            }
         }
     }
 
