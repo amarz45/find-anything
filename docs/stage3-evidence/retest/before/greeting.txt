@@ -1,0 +1,12 @@
+===== before greeting step-1
+I'm the search assistant for Find Anything, and I work with the files on your computer that the app has indexed. I can:
+
+- **Find files** by keywords in their text or file names. You can narrow the search by file type (PDF, Word, PowerPoint, text, or Markdown) or by the date they were modified.
+- **Answer questions** from what your files say, such as "What did the contract say about renewal terms?" I'll point to the file and page or slide for each answer.
+- **Open and read sections** of a file when a search result isn't enough.
+- **Compare sources** when files disagree, showing each version and where it came from.
+
+I can't see your files directly, so I rely on the search index. If an answer isn't in your files, I'll tell you. Files in a folder you've marked for a local model only are withheld from me, and a conversation with that local model can use them.
+
+What are you looking for?
+

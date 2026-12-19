@@ -259,33 +259,47 @@ public final class FindAnythingService implements AutoCloseable {
         }
     }
 
-    /** Stops the worker (finishing its current file and committing), then releases the index. */
+    /**
+     * Stops the worker (finishing its current file and committing), then releases the index. If the
+     * calling thread is interrupted, it still waits for the worker, so nothing uncommitted is lost;
+     * the interrupt is restored once the index is released.
+     */
     @Override
     public synchronized void close() throws IOException {
-        if (fileWatcher != null) {
-            fileWatcher.stop();
-            fileWatcher = null;
-        }
-        if (indexer != null) {
-            try {
-                indexer.stop();
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-            }
-            indexer = null;
-        }
-        if (refresher != null) {
-            refresher.shutdownNow();
-            refresher = null;
-        }
-        backgroundExecutor.shutdown();
+        boolean interrupted = Thread.interrupted();
         try {
-            if (searchIndex != null) {
-                searchIndex.close();
-                searchIndex = null;
+            if (fileWatcher != null) {
+                fileWatcher.stop();
+                fileWatcher = null;
+            }
+            if (indexer != null) {
+                while (true) {
+                    try {
+                        indexer.stop();
+                        break;
+                    } catch (InterruptedException e) {
+                        interrupted = true;
+                    }
+                }
+                indexer = null;
+            }
+            if (refresher != null) {
+                refresher.shutdownNow();
+                refresher = null;
+            }
+            backgroundExecutor.shutdown();
+            try {
+                if (searchIndex != null) {
+                    searchIndex.close();
+                    searchIndex = null;
+                }
+            } finally {
+                textExtractor.close();
             }
         } finally {
-            textExtractor.close();
+            if (interrupted) {
+                Thread.currentThread().interrupt();
+            }
         }
     }
 
@@ -367,11 +381,23 @@ public final class FindAnythingService implements AutoCloseable {
         if (folder == null) {
             indexConfig.addGlobalRule(rule);
             settingsStore.saveIndexConfig(indexConfig);
-            indexConfig.getSearchFolders().forEach(f -> indexer.requestUpdate(f.getPath()));
+            indexConfig.getSearchFolders().forEach(this::rescanIfAvailable);
         } else {
             SearchFolder searchFolder = requireFolder(folder);
             searchFolder.addRule(rule);
             settingsStore.saveIndexConfig(indexConfig);
+            rescanIfAvailable(searchFolder);
+        }
+    }
+
+    /**
+     * Queues a rescan of a search folder, unless it is unavailable (deleted, or its drive is gone).
+     * The indexer would take a missing folder for a deleted one and remove its entries; an
+     * unavailable folder keeps them, hidden from searches, and is rescanned, with the rules as they
+     * are then, at the first start that finds it again.
+     */
+    private void rescanIfAvailable(SearchFolder searchFolder) {
+        if (searchFolder.isAvailable()) {
             indexer.requestUpdate(searchFolder.getPath());
         }
     }
@@ -385,20 +411,19 @@ public final class FindAnythingService implements AutoCloseable {
             throws InvalidPatternException, IOException {
         requireWriter();
         ExclusionRule rule = ExclusionRule.parse(pattern);
-        boolean removed;
-        if (folder == null) {
-            removed = indexConfig.removeGlobalRule(rule);
-        } else {
-            removed = requireFolder(folder).removeRule(rule);
-        }
+        SearchFolder searchFolder = folder == null ? null : requireFolder(folder);
+        boolean removed =
+                searchFolder == null
+                        ? indexConfig.removeGlobalRule(rule)
+                        : searchFolder.removeRule(rule);
         if (!removed) {
             throw new IllegalArgumentException("There is no exclusion \"" + pattern + "\".");
         }
         settingsStore.saveIndexConfig(indexConfig);
-        if (folder == null) {
-            indexConfig.getSearchFolders().forEach(f -> indexer.requestUpdate(f.getPath()));
+        if (searchFolder == null) {
+            indexConfig.getSearchFolders().forEach(this::rescanIfAvailable);
         } else {
-            indexer.requestUpdate(folder);
+            rescanIfAvailable(searchFolder);
         }
     }
 

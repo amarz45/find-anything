@@ -14,6 +14,8 @@ junit = "6.1.3"
 assertj = "3.27.7"
 googleJavaFormat = "1.36.1"   # same version as the google-java-format IntelliJ plugin
 spotless = "8.10.4"
+shadow = "9.6.1"              # checked against GradleUp/shadow's releases on 2026-12-03
+jacoco = "0.8.16"             # test coverage; officially supports Java 25 since 0.8.14 (checked 2026-12-17)
 
 [libraries]
 lucene-core = { module = "org.apache.lucene:lucene-core", version.ref = "lucene" }
@@ -42,3 +44,4 @@ assertj-core = { module = "org.assertj:assertj-core", version.ref = "assertj" }
 
 [plugins]
 spotless = { id = "com.diffplug.spotless", version.ref = "spotless" }
+shadow = { id = "com.gradleup.shadow", version.ref = "shadow" }   # the runnable jar for KUMA

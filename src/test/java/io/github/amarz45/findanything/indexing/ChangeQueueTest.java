@@ -1,6 +1,7 @@
 package io.github.amarz45.findanything.indexing;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.nio.file.Path;
 import java.time.Duration;
@@ -10,6 +11,13 @@ class ChangeQueueTest {
 
     static final Path A = Path.of("a.txt").toAbsolutePath();
     static final Path B = Path.of("b.txt").toAbsolutePath();
+
+    @Test
+    void rejectsANegativeQuietPeriod() {
+        assertThatThrownBy(() -> new ChangeQueue(Duration.ofMillis(-1)))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("must not be negative");
+    }
 
     @Test
     void handsOutPathsOnceTheyHaveBeenQuietAndMergesRepeats() throws Exception {

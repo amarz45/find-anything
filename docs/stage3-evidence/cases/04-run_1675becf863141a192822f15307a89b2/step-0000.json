@@ -1,0 +1,114 @@
+{
+  "input_id": "step-1",
+  "status": "completed",
+  "output": "I'd be glad to help plan your two-day Lisbon trip. To get started, could you tell me:\n\n1. **Traveler details:** How many people are going, and are there any ages to consider (children, seniors)? Is anyone traveling with mobility limits?\n2. **Trip dates:** Which two days are you going, or roughly when? Do you have a flight or hotel booked yet?\n3. **Budget:** About how much do you want to spend, in total or per day? Should I plan for budget, mid-range, or luxury options?\n4. **Preferences:** What interests you most, such as history, food, museums, viewpoints, nightlife, shopping, beaches, or day trips to places like Sintra?\n5. **Constraints:** Any dietary needs, pace preferences (packed days or relaxed), fitness limits, or places you want to avoid?\n\nI also searched your indexed files for \"Lisbon\" and \"Lisboa itinerary\" and found nothing. If you have notes, bookings, or a previous itinerary saved on your computer, let me know and I can search for them.",
+  "error": null,
+  "capture_status": {
+    "file_snapshot": {
+      "status": "partial",
+      "reasons": [
+        "hash_size_limit:/workspace/my-agent.jar"
+      ]
+    },
+    "file_diff": {
+      "status": "partial",
+      "reasons": [
+        "hash_size_limit:/workspace/my-agent.jar"
+      ]
+    },
+    "logs": {
+      "status": "skipped",
+      "reasons": []
+    },
+    "sensitive_scan": {
+      "status": "complete",
+      "reasons": []
+    },
+    "traces": {
+      "status": "complete",
+      "reasons": []
+    }
+  },
+  "file_evidence": {
+    "complete": false,
+    "scope": "container",
+    "changes": [],
+    "errors": [
+      "hash_size_limit:/workspace/my-agent.jar"
+    ],
+    "schema_version": "defuzex.file_evidence.v1",
+    "extensions": {
+      "diff_available_count": 0,
+      "diff_included_count": 0
+    }
+  },
+  "local_diffs": {},
+  "logs": [],
+  "missing": [
+    "hash_size_limit:/workspace/my-agent.jar"
+  ],
+  "dropped_count": 1,
+  "extensions": {
+    "allow_sensitive": false,
+    "sensitive_detected": false,
+    "trace_evidence": {
+      "schema_version": "defuzex.trace_evidence.v1",
+      "run_id": "run_1675becf863141a192822f15307a89b2",
+      "case_id": "case_37cc521b43164f789c980c53c63e4845",
+      "input_id": "step-1",
+      "spans": [],
+      "dropped_count": 0,
+      "truncated": false,
+      "reasons": []
+    },
+    "trace_capture_summary": {
+      "schema_version": "defuzex.trace_capture_summary.v1",
+      "sampling_policy": "deterministic_topology_v1",
+      "observed_spans": 0,
+      "retained_spans": 0,
+      "dropped_spans": 0,
+      "dropped_attributes_events": 0,
+      "topology_complete": true,
+      "observed_log_records": 0,
+      "retained_log_records": 0,
+      "dropped_log_records": 0,
+      "dropped_log_fields": 0
+    },
+    "runtime_evidence": {
+      "schema_version": "defuzex.runtime_evidence.v1",
+      "run_id": "run_1675becf863141a192822f15307a89b2",
+      "input_id": "step-1",
+      "step_id": "step-1",
+      "submission_id": "submission-164934d97e52c4b67b4c6f55f8592fe2",
+      "components": [
+        {
+          "component_id": "component-0000",
+          "sequence": 0,
+          "kind": "artifact_snapshot",
+          "artifact_id": "opentelemetry-trace-evidence",
+          "sha256": "ec1e17e3ac57d96b58a3c011786193db9a2aec7d673ad26911b8b9e7ae21791d",
+          "size_bytes": 224,
+          "media_type": "application/vnd.defuzex.trace-evidence+json"
+        },
+        {
+          "component_id": "component-0001",
+          "sequence": 1,
+          "kind": "agent_response_claim",
+          "claim_id": "submission-response",
+          "claim": "completed",
+          "text_sha256": "f42153a5604ef724f1c8e1b027830dab5ba570fd5a97e2dadf73d963b690ff92"
+        }
+      ]
+    },
+    "runtime_file_sources": {},
+    "file_observation_summary": {
+      "status": "partial",
+      "observed_count": 0,
+      "retained_count": 0,
+      "omitted_count": 0,
+      "reasons": [
+        "capture_incomplete"
+      ]
+    }
+  }
+}

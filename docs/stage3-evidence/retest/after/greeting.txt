@@ -1,0 +1,11 @@
+===== after greeting step-1
+I'm Find Anything. I search your indexed files and answer questions from what they say. I can:
+
+- **Find files** by keyword. I match words in a file's text and its name, and can narrow results by file type (PDF, Word, PowerPoint, text, or Markdown) or by modification date.
+- **Answer questions** from the content of your files, with each answer linked to the passage it came from.
+- **Read specific files** in more detail when a search result isn't enough, including going to a particular page or slide.
+
+I only use your files and anything you type in the chat. If the files don't contain an answer, I'll tell you. If a folder is marked for a local model only, I can't read it, but I'll tell you when that affects a result.
+
+What would you like to look for?
+

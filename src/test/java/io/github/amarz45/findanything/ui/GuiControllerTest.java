@@ -6,7 +6,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import io.github.amarz45.findanything.config.BackendType;
 import io.github.amarz45.findanything.core.FindAnythingService;
+import io.github.amarz45.findanything.llm.LlmClient;
 import io.github.amarz45.findanything.llm.LlmException;
+import io.github.amarz45.findanything.llm.LlmRequest;
 import io.github.amarz45.findanything.llm.LlmResponse;
 import io.github.amarz45.findanything.llm.Message;
 import io.github.amarz45.findanything.llm.ScriptedLlmClient;
@@ -21,6 +23,8 @@ import java.time.ZoneId;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 import javafx.event.ActionEvent;
 import javafx.event.Event;
@@ -371,6 +375,34 @@ class GuiControllerTest {
     }
 
     @Test
+    void choosingASearchFolderInTheLocationMenuFiltersByItUntilItIsRemoved() throws Exception {
+        Path other = home.resolve("other");
+        Files.createDirectories(other);
+        Files.writeString(other.resolve("plan.txt"), "A plan for the spring.");
+        onFxThread(() -> controller.onAddFolder(docs));
+        onFxThread(() -> controller.onAddFolder(other));
+        awaitFiles("dentist.txt", "lecture.pdf", "photo.bin", "corrupt.txt", "plan.txt");
+
+        MenuButton location = (MenuButton) window.lookup(".location-filter");
+        onFxThread(
+                () ->
+                        location.getItems().stream()
+                                .filter(item -> item.getText().equals(other.toString()))
+                                .findFirst()
+                                .orElseThrow()
+                                .fire());
+        awaitFiles("plan.txt");
+        assertThat(onFxThread(location::getText)).isEqualTo("other");
+        assertThat(onFxThread(() -> location.getTooltip().getText())).isEqualTo(other.toString());
+
+        // A location whose search folder is removed would filter everything out: it is reset.
+        onFxThread(() -> controller.onRemoveFolder(other));
+        awaitFiles("dentist.txt", "lecture.pdf", "photo.bin", "corrupt.txt");
+        assertThat(onFxThread(location::getText)).isEqualTo(MainWindow.ANYWHERE);
+        assertThat(onFxThread(location::getTooltip)).isNull();
+    }
+
+    @Test
     void filtersThatMakeNoSenseShowAMessageThatGoesAwayWhenFixed() throws Exception {
         onFxThread(() -> controller.onAddFolder(docs));
         awaitFiles("dentist.txt", "lecture.pdf", "photo.bin", "corrupt.txt");
@@ -453,6 +485,23 @@ class GuiControllerTest {
                 () -> window.getDetailPane().lookupAll(".highlight").size() == 2,
                 () -> "the preview of the edited lecture.pdf with two matches");
         assertThat(onFxThread(() -> window.getResultsView().getSelectedResults())).hasSize(1);
+    }
+
+    @Test
+    void selectingAFileDeletedSinceItWasIndexedSaysItNoLongerExists() throws Exception {
+        onFxThread(() -> controller.onAddFolder(docs));
+        awaitFiles("dentist.txt", "lecture.pdf", "photo.bin", "corrupt.txt");
+        onFxThread(() -> input().setText("dentist"));
+        awaitFiles("dentist.txt");
+
+        // Deleted after the search listed it, before any rescan noticed.
+        Files.delete(docs.resolve("dentist.txt"));
+        onFxThread(() -> window.getResultsView().getSelectionModel().select(0));
+
+        awaitFx(
+                () -> GuiController.FILE_GONE.equals(errorNow(window)),
+                () -> "the \"no longer exists\" message, shown " + errorNow(window));
+        assertThat(onFxThread(() -> window.getDetailPane().lookupAll(".highlight"))).isEmpty();
     }
 
     @Test
@@ -603,6 +652,73 @@ class GuiControllerTest {
         assertThat(detailTexts(".answer")).isEmpty();
         assertThat(detailTexts(".conversation-empty")).containsExactly(DetailPane.ASK_A_QUESTION);
         assertThat(shownFiles(window)).isEmpty();
+    }
+
+    @Test
+    void aRequestTypedAndSentWithEnterThatFailsSaysSoAndFreesTheInput() throws Exception {
+        // A failure that isn't the model being unavailable (which falls back to instant search):
+        // a client with nothing to reply throws, as a bug would.
+        useModel(new ScriptedLlmClientFactory(new ScriptedLlmClient()));
+        onFxThread(() -> controller.onAddFolder(docs));
+        awaitFiles("dentist.txt", "lecture.pdf", "photo.bin", "corrupt.txt");
+
+        onFxThread(() -> window.setMode(SearchMode.ASK));
+        onFxThread(() -> input().setText("How fast is merge sort?"));
+        onFxThread(() -> input().fireEvent(new ActionEvent())); // the Enter key
+        awaitDetail(".answer");
+
+        assertThat(detailTexts(".request")).containsExactly("How fast is merge sort?");
+        assertThat(String.join("", detailTexts(".answer Text")))
+                .isEqualTo(GuiController.REQUEST_FAILED);
+        assertThat(detailTexts(".notice"))
+                .singleElement()
+                .asString()
+                .contains("No scripted response left.");
+        assertThat(onFxThread(() -> input().getText())).isEmpty();
+        assertThat(onFxThread(() -> input().isDisable())).isFalse();
+
+        // Enter with nothing typed sends nothing.
+        onFxThread(() -> input().fireEvent(new ActionEvent()));
+        assertThat(detailTexts(".request")).hasSize(1);
+    }
+
+    @Test
+    void anAnswerThatArrivesAfterANewConversationStartedIsNotShownInIt() throws Exception {
+        CountDownLatch asked = new CountDownLatch(1);
+        CountDownLatch release = new CountDownLatch(1);
+        LlmClient slow =
+                new LlmClient() {
+                    @Override
+                    public LlmResponse complete(LlmRequest request) throws LlmException {
+                        asked.countDown();
+                        try {
+                            release.await();
+                        } catch (InterruptedException e) {
+                            Thread.currentThread().interrupt();
+                        }
+                        return new LlmResponse("Your lease ends on August 31, 2026.", List.of());
+                    }
+
+                    @Override
+                    public boolean testConnection() {
+                        return true;
+                    }
+                };
+        useModel(new ScriptedLlmClientFactory(slow));
+        onFxThread(() -> controller.onAddFolder(docs));
+        awaitFiles("dentist.txt", "lecture.pdf", "photo.bin", "corrupt.txt");
+
+        onFxThread(() -> controller.onAskSubmitted("When does my lease end?"));
+        assertThat(asked.await(30, TimeUnit.SECONDS)).isTrue();
+        // While the model is answering, another conversation is started.
+        onFxThread(() -> controller.onNewConversation());
+        release.countDown();
+
+        // The answer has been handled once the input is enabled again.
+        awaitFx(() -> !input().isDisable(), () -> "the input enabled after the answer arrived");
+        assertThat(detailTexts(".answer Text")).isEmpty();
+        assertThat(detailTexts(".request")).isEmpty();
+        assertThat(detailTexts(".conversation-empty")).containsExactly(DetailPane.ASK_A_QUESTION);
     }
 
     @Test

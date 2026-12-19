@@ -8,8 +8,8 @@ import java.util.List;
 /**
  * A test double for {@link TextExtractor}: reads text files directly, and the file name scripts the
  * failure. {@code *.bin} is an unsupported format, a name containing "corrupt" fails extraction,
- * one containing "locked" can't be read, and a {@code .pdf} is split into numbered pages at form
- * feeds.
+ * one containing "locked" can't be read, one containing "huge" comes back truncated (as if it hit
+ * the extraction limit), and a {@code .pdf} is split into numbered pages at form feeds.
  */
 public final class ScriptedExtractor implements TextExtractor {
 
@@ -30,7 +30,7 @@ public final class ScriptedExtractor implements TextExtractor {
         if (name.endsWith(".pdf")) {
             return new ExtractedDocument("application/pdf", List.of(text.split("\f")), true, false);
         }
-        return new ExtractedDocument("text/plain", List.of(text), false, false);
+        return new ExtractedDocument("text/plain", List.of(text), false, name.contains("huge"));
     }
 
     @Override

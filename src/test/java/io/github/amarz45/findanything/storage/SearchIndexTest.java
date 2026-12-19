@@ -10,6 +10,10 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.List;
 import java.util.Set;
+import org.apache.lucene.index.IndexWriter;
+import org.apache.lucene.index.IndexWriterConfig;
+import org.apache.lucene.store.Directory;
+import org.apache.lucene.store.FSDirectory;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -224,6 +228,59 @@ class SearchIndexTest {
         try (SearchIndex another = SearchIndex.open(folder.resolve("index"))) {
             assertThat(another.getMode()).isEqualTo(IndexMode.READ_ONLY);
         }
+    }
+
+    @Test
+    void aReadOnlyProcessThatOpensBeforeTheFirstCommitSeesTheIndexOnceItExists() throws Exception {
+        // The state between another process taking the write lock and its first commit: the lock
+        // is held, and the folder has no index yet. Lucene is used directly only to set it up.
+        Path fresh = folder.resolve("fresh");
+        try (Directory directory = FSDirectory.open(fresh);
+                IndexWriter owner = new IndexWriter(directory, new IndexWriterConfig())) {
+            try (SearchIndex reader = SearchIndex.open(fresh)) {
+                assertThat(reader.getMode()).isEqualTo(IndexMode.READ_ONLY);
+                // Before the index exists, every read answers "nothing" instead of failing.
+                assertThat(reader.countFiles()).isZero();
+                assertThat(reader.keywordSearch("budget", SearchFilters.NONE, 5)).isEmpty();
+                assertThat(reader.listFiles(SearchFilters.NONE, 5)).isEmpty();
+                reader.refresh(); // still no index: nothing to open, and no error
+
+                // The other process commits: the index now exists, and a refresh opens it.
+                owner.commit();
+                owner.close();
+                reader.refresh();
+                assertThat(reader.countFiles()).isZero();
+
+                // A writer then adds a file; the reader that started before the index existed
+                // sees it after its next refresh.
+                try (SearchIndex writer = SearchIndex.open(fresh)) {
+                    assertThat(writer.getMode()).isEqualTo(IndexMode.WRITER);
+                    writer.put(
+                            file("budget.txt", 30, JAN, ExtractionStatus.OK),
+                            chunks("Total approved budget is $48,500."));
+                    writer.commit();
+                }
+                reader.refresh();
+                assertThat(reader.countFiles()).isEqualTo(1);
+                assertThat(reader.keywordSearch("budget", SearchFilters.NONE, 5)).hasSize(1);
+            }
+        }
+    }
+
+    @Test
+    void aLimitOfZeroOrLessFindsNothing() throws Exception {
+        putAll();
+        assertThat(index.keywordSearch("budget", SearchFilters.NONE, 0)).isEmpty();
+        assertThat(index.keywordSearch("budget", SearchFilters.NONE, -1)).isEmpty();
+        assertThat(index.vectorSearch(new float[] {1, 0}, SearchFilters.NONE, 0)).isEmpty();
+        assertThat(index.listFiles(SearchFilters.NONE, 0)).isEmpty();
+        assertThat(index.findContentWithoutEmbeddings(0)).isEmpty();
+        assertThat(index.findFilesWithoutNameEmbeddings(0)).isEmpty();
+        // The same calls with a positive limit do find things.
+        assertThat(index.keywordSearch("budget", SearchFilters.NONE, 5)).isNotEmpty();
+        assertThat(index.listFiles(SearchFilters.NONE, 5)).isNotEmpty();
+        assertThat(index.findContentWithoutEmbeddings(5)).isNotEmpty();
+        assertThat(index.findFilesWithoutNameEmbeddings(5)).isNotEmpty();
     }
 
     @Test

@@ -12,11 +12,15 @@ import dev.langchain4j.data.message.ToolExecutionResultMessage;
 import dev.langchain4j.data.message.UserMessage;
 import dev.langchain4j.exception.AuthenticationException;
 import dev.langchain4j.exception.HttpException;
+import dev.langchain4j.exception.InvalidRequestException;
 import dev.langchain4j.exception.ModelNotFoundException;
+import dev.langchain4j.exception.RateLimitException;
 import dev.langchain4j.exception.TimeoutException;
 import dev.langchain4j.model.chat.request.ChatRequest;
+import dev.langchain4j.model.chat.request.json.JsonBooleanSchema;
 import dev.langchain4j.model.chat.request.json.JsonEnumSchema;
 import dev.langchain4j.model.chat.request.json.JsonIntegerSchema;
+import dev.langchain4j.model.chat.request.json.JsonObjectSchema;
 import dev.langchain4j.model.chat.request.json.JsonStringSchema;
 import io.github.amarz45.findanything.config.BackendType;
 import io.github.amarz45.findanything.config.ModelSettings;
@@ -47,6 +51,66 @@ class LangChain4jClientTest {
                             ToolSpec.Parameter.oneOf(
                                     "fileType", List.of("pdf", "docx"), "The format.", false),
                             ToolSpec.Parameter.integer("limit", "How many results.", false)));
+
+    @Test
+    void describesABooleanParameterToTheModelAsABoolean() throws Exception {
+        // No tool has one yet; a future tool that does must still be described correctly.
+        FakeChatModel model = new FakeChatModel();
+        ToolSpec spec =
+                new ToolSpec(
+                        "search",
+                        "Finds files.",
+                        List.of(
+                                ToolSpec.Parameter.string("query", "Words to look for.", true),
+                                ToolSpec.Parameter.bool(
+                                        "names_only", "Match file names only.", true)));
+
+        new LangChain4jClient(model, CLOUD)
+                .complete(
+                        new LlmRequest(
+                                List.of(Message.user("Find my CV")), List.of(spec), List.of()));
+
+        JsonObjectSchema parameters = model.lastRequest().toolSpecifications().get(0).parameters();
+        assertThat(parameters.properties().get("names_only"))
+                .isInstanceOfSatisfying(
+                        JsonBooleanSchema.class,
+                        schema ->
+                                assertThat(schema.description())
+                                        .isEqualTo("Match file names only."));
+        assertThat(parameters.required()).containsExactly("query", "names_only");
+    }
+
+    @Test
+    void sendsBackAReplyThatHadBothTextAndAToolCallWithBoth() throws Exception {
+        // Conversation stores each reply as Message.assistant(text, toolCalls), so a model that
+        // writes a sentence and calls a tool has both sent back on every later step.
+        FakeChatModel model = new FakeChatModel();
+        LangChain4jClient client = new LangChain4jClient(model, CLOUD);
+        ToolCall call = new ToolCall("call-1", "search", Map.of("query", "lease"));
+        LlmRequest request =
+                new LlmRequest(
+                        List.of(
+                                Message.user("When does my lease end?"),
+                                Message.assistant(
+                                        "I'll search your files for the lease.", List.of(call)),
+                                Message.toolResult(
+                                        call, "lease.pdf p2: ends August 31, 2026", List.of())),
+                        List.of(SEARCH),
+                        List.of());
+
+        client.complete(request);
+
+        AiMessage assistant = (AiMessage) model.lastRequest().messages().get(1);
+        assertThat(assistant.text()).isEqualTo("I'll search your files for the lease.");
+        assertThat(assistant.toolExecutionRequests())
+                .singleElement()
+                .satisfies(
+                        sent -> {
+                            assertThat(sent.id()).isEqualTo("call-1");
+                            assertThat(sent.name()).isEqualTo("search");
+                            assertThat(sent.arguments()).isEqualTo("{\"query\":\"lease\"}");
+                        });
+    }
 
     @Test
     void convertsMessagesToolSpecsAndToolCallsForTheLibrary() throws Exception {
@@ -237,6 +301,30 @@ class LangChain4jClientTest {
                                         .testConnection())
                 .isInstanceOf(LlmException.class)
                 .hasMessageContaining("The request to Ollama failed: boom");
+    }
+
+    @Test
+    void mapsRateLimitsAndRejectedRequests() {
+        assertThatThrownBy(
+                        () ->
+                                new LangChain4jClient(
+                                                FakeChatModel.failing(
+                                                        new RateLimitException("429 Too Many")),
+                                                CLOUD)
+                                        .testConnection())
+                .isInstanceOf(LlmException.class)
+                .hasMessage(
+                        "OpenRouter is rate-limiting requests; try again shortly. (429 Too Many)");
+        assertThatThrownBy(
+                        () ->
+                                new LangChain4jClient(
+                                                FakeChatModel.failing(
+                                                        new InvalidRequestException(
+                                                                "tools are not supported")),
+                                                LOCAL)
+                                        .testConnection())
+                .isInstanceOf(LlmException.class)
+                .hasMessage("Ollama rejected the request: tools are not supported");
     }
 
     @Test

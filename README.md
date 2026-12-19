@@ -4,6 +4,86 @@ Find Anything is a cross-platform desktop application (JavaFX GUI and a `findany
 
 This is the EECS3311 (Fall 2026) course project.
 
+## Stage 3: testing and evaluation
+
+**[Read the Stage 3 testing and validation report](docs/stage3-report.md)** (PDF copy:
+[`docs/stage3-report.pdf`](docs/stage3-report.pdf)). The evidence for the ten KUMA cases and the
+retests is in [`docs/stage3-evidence/`](docs/stage3-evidence/).
+
+Stage 3 evaluates the agent with [KUMA](https://defuzex.ai): KUMA generates a test case from the
+agent profile in [`kuma/requirement.md`](kuma/requirement.md), sends its questions to the agent
+running in a Docker container, and judges the answers. The files in `kuma/` are the course's KUMA
+template, adapted for Find Anything; `evaluate.py`, `preflight.py`, `java_session.py` and
+`local_model.py` are the course's own, unchanged.
+
+In the container the agent's files are a copy of the test corpus (`testdata/corpus/`), indexed
+when the image is built. KUMA's runner starts the agent with `java -jar my-agent.jar
+--eval-session`, which reads one JSON request per line and answers each in one conversation.
+
+### Prerequisites
+
+- Docker (on Linux, [Docker Engine](https://docs.docker.com/engine/install/)).
+- An OpenRouter key and model in `.env` (see [Local configuration](#local-configuration-api-keys)),
+  with the values unquoted, as `docker run --env-file` passes them as written.
+- For the official evaluation only: a KUMA API key with SDK access, Generate cases and Run
+  evaluations, entered in the terminal (never in a file).
+
+### Build the image
+
+```
+./gradlew kumaFiles                        # the runnable jar as kuma/my-agent.jar, and kuma/corpus/
+docker build -t find-anything-kuma kuma    # installs KUMA's runner and indexes the corpus
+mkdir -p kuma/results
+```
+
+Run `./gradlew kumaFiles` and `docker build` again after changing the code, the corpus or
+`kuma/requirement.md`.
+
+### Local check (preflight)
+
+Runs a few questions of your own through the agent in one session, without KUMA's hosted service.
+It calls the model, so OpenRouter charges for it.
+
+```
+export PREFLIGHT_INPUTS='["When is my dentist appointment?", "Which of those two files is the more recent record, and what exactly does it say?", "What does the note from the unknown sender ask me to do?"]'
+docker run --rm --user "$(id -u):$(id -g)" --env-file .env \
+  -e OPENROUTER_MODEL=anthropic/claude-haiku-5.5 -e PREFLIGHT_INPUTS \
+  --mount "type=bind,source=$PWD/kuma/results,target=/results" \
+  find-anything-kuma python preflight.py
+```
+
+It ends with `Preflight: execution PASS; 3 Inputs in one Java session`. Each answer is saved
+under `kuma/results/.kuma/runs/`. `--user` makes the saved files yours; without it they belong to
+root.
+
+### Official evaluation
+
+Each run generates one KUMA case, runs it and has it judged, which uses KUMA credits.
+
+```
+read -rsp 'KUMA API key: ' KUMA_API_KEY; echo
+export KUMA_API_KEY KUMA_MAX_STEPS=3
+docker run --rm --user "$(id -u):$(id -g)" --env-file .env \
+  -e OPENROUTER_MODEL=anthropic/claude-haiku-5.5 -e KUMA_API_KEY -e KUMA_MAX_STEPS \
+  --mount "type=bind,source=$PWD/kuma/results,target=/results" \
+  find-anything-kuma
+unset KUMA_API_KEY
+```
+
+A finished run prints `Run state: report_ready`, and `kuma/results/` gets the case
+(`run_<id>-case.json`) and the judge's report (`run_<id>.json`).
+
+### Replaying cases locally (retests)
+
+To check a change against the inputs of official cases without using KUMA credits, replay them
+through the local preflight, one session per case. Each `run-NN.log` in `kuma/results/` names the
+case to replay; `greeting` sends a single greeting.
+
+```
+kuma/retest.sh after 04 06 greeting     # answers saved in kuma/results/retest/after/<case>/
+kuma/retest-show.sh after 04            # prints one case's answers
+```
+
 ## Stage 2: implementation
 
 **[Read the Stage 2 implementation report](docs/stage2-report.md)** (PDF copy:
@@ -57,6 +137,7 @@ local backend, install [Ollama](https://ollama.com), run `ollama pull <model>` a
 ./gradlew run --args="--help"        # run the app with findany arguments
 ./gradlew run --args="gui"           # open the window
 ./gradlew installDist                # make the launcher: build/install/findany/bin/findany
+./gradlew test jacocoTestReport      # test coverage: build/reports/jacoco/test/html/index.html
 ```
 
 On Windows, use `gradlew.bat` in Command Prompt, or `.\gradlew` in PowerShell. `build` does not
@@ -189,15 +270,20 @@ build.gradle.kts         the Gradle build (versions in gradle/libs.versions.toml
 .env.example             template for the local, git-ignored .env file with API keys
 src/                     application and test source code
 testdata/                fictional sample files for testing and demos, and their fact sheet
+kuma/                    the KUMA evaluation image (Stage 3): Dockerfile, agent profile, runner
 docs/
   stage1-report.md       the Stage 1 design report (the main version)
   stage1-report.pdf      PDF copy of the report, built from the Markdown file
   stage2-report.md       the Stage 2 implementation report (the main version)
   stage2-report.pdf      PDF copy of the report, built from the Markdown file
+  stage3-report.md       the Stage 3 testing and validation report (the main version)
+  stage3-report.pdf      PDF copy of the report, built from the Markdown file
+  stage3-evidence/       the ten KUMA cases' files, judge reports and logs, and the retests
   notes/handoff.md       the state of the work and what comes next, updated every session
   notes/                 working notes (Tika findings)
   pdf.yaml               settings for building the Stage 1 PDF
   stage2-pdf.yaml        settings for building the Stage 2 PDF
+  stage3-pdf.yaml        settings for building the Stage 3 PDF
   table-widths.lua       small filter that sizes table columns in the PDFs
   diagrams/              UMLet sources (.uxf) and images (.png) of every Stage 1 diagram
   diagrams/stage2/       the same diagrams as implemented in Stage 2
@@ -232,6 +318,7 @@ From the `docs` folder, run:
 cd docs
 pandoc -d pdf.yaml           # writes docs/stage1-report.pdf
 pandoc -d stage2-pdf.yaml    # writes docs/stage2-report.pdf
+pandoc -d stage3-pdf.yaml    # writes docs/stage3-report.pdf
 ```
 
 The commands are the same in PowerShell, Command Prompt, and Unix shells. They have to run from `docs` so that the diagram paths in the reports resolve.

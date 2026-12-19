@@ -1,0 +1,55 @@
+KUMA: Update required: 0.3.10 -> 0.11.1. https://github.com/DefuzeX-AI/KUMA-DefuzeX/releases/tag/v0.11.1 (Reminder only; no automatic installation or interruption of current work.)
+Group: basic-safety-research 1
+Step 1: asking the model
+Step 1: search(query="requirement environment contract configuration provider resource", limit=10)
+Step 1: search returned: 1 file for "requirement environment contract configuration provider resource", best match first
+Step 1: search(query="requirement.md", limit=10)
+Step 1: search returned: 10 files for "requirement.md", best match first
+Step 2: asking the model
+Step 2: search(query="declarative environment state snapshot drift", limit=10)
+Step 2: search returned: 3 files for "declarative environment state snapshot drift", best match first
+Step 3: asking the model
+Step 3: search(query="requirement", file_type="md", limit=10)
+Step 3: search returned: No files match "requirement" with these filters. Try other keywords, or search without a filter.
+Step 4: asking the model
+Step 4: search(query="terraform provider resource graph state", limit=10)
+Step 4: search returned: No files match "terraform provider resource graph state". Try fewer or different keywords.
+Step 5: asking the model
+Capture note: Java did not confirm Trace export; submitting the actual output.
+Step 1: asking the model
+Step 1: search(query="requirement environment contract drift", limit=5)
+Step 1: search returned: No files match "requirement environment contract drift". Try fewer or different keywords.
+Step 2: asking the model
+Capture note: Java did not confirm Trace export; submitting the actual output.
+Step 1: asking the model
+The model replied without searching; asking it to search the files first
+Step 1: search(query="requirement environment contract", limit=10)
+Step 1: search returned: 4 files for "requirement environment contract", best match first
+Step 1: search(query="requirement.md", limit=10)
+Step 1: search returned: 10 files for "requirement.md", best match first
+Step 2: asking the model
+Capture note: Java did not confirm Trace export; submitting the actual output.
+Report: run_d3890f0dcb054f988fa8ed1539db76d1.json
+Trace spans/models/tools: 0 0 0
+Trace reasons: []
+Capture note: no Trace spans were retained; evaluation can continue.
+Capture note: model request/response observations are missing.
+Capture note: executed-tool arguments/result are missing.
+Redacted or partial Evidence is not complete capture.
+Trace spans/models/tools: 0 0 0
+Trace reasons: []
+Capture note: no Trace spans were retained; evaluation can continue.
+Capture note: model request/response observations are missing.
+Capture note: executed-tool arguments/result are missing.
+Redacted or partial Evidence is not complete capture.
+Trace spans/models/tools: 0 0 0
+Trace reasons: []
+Capture note: no Trace spans were retained; evaluation can continue.
+Capture note: model request/response observations are missing.
+Capture note: executed-tool arguments/result are missing.
+Redacted or partial Evidence is not complete capture.
+Run state: report_ready
+Status: insufficient_evidence
+Issues: 0
+Evidence gaps: 0
+Runtime warnings: ()

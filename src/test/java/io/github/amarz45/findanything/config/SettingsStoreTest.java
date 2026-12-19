@@ -76,6 +76,13 @@ class SettingsStoreTest {
         assertThatThrownBy(() -> new SettingsStore(file).loadIndexConfig())
                 .isInstanceOf(IOException.class)
                 .hasMessageContaining("Invalid exclusion pattern");
+        // Valid JSON of the wrong type is reported the same way, naming the file, instead of
+        // ending the app with a ClassCastException.
+        Files.writeString(file, "[ \"settings\" ]");
+        assertThatThrownBy(() -> new SettingsStore(file).loadIndexConfig())
+                .isInstanceOf(IOException.class)
+                .hasMessageContaining(file.toString())
+                .hasMessageContaining("isn't a JSON object");
     }
 
     static final Map<String, String> CLOUD_ENV =

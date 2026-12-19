@@ -1,20 +1,28 @@
 package io.github.amarz45.findanything.indexing;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import io.github.amarz45.findanything.config.ExclusionRule;
 import io.github.amarz45.findanything.config.IndexConfig;
+import io.github.amarz45.findanything.embedding.EmbeddingModel;
+import io.github.amarz45.findanything.embedding.ScriptedEmbeddingModel;
 import io.github.amarz45.findanything.storage.Chunk;
 import io.github.amarz45.findanything.storage.ExtractionStatus;
 import io.github.amarz45.findanything.storage.IndexedFile;
 import io.github.amarz45.findanything.storage.SearchFilters;
 import io.github.amarz45.findanything.storage.SearchIndex;
+import java.io.IOException;
+import java.nio.file.FileSystems;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.FileTime;
+import java.nio.file.attribute.PosixFilePermissions;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.BooleanSupplier;
 import org.junit.jupiter.api.AfterEach;
@@ -138,6 +146,151 @@ class IndexerTest {
     }
 
     @Test
+    void anEditThatKeepsTheSizeIsFoundByTheModificationTime() throws Exception {
+        rescanAndWait();
+        Path notes = docs.resolve("sub/notes.txt");
+        IndexedFile before = index.getFile(notes).orElseThrow();
+        // Same number of bytes as "Dentist appointment on March 4.": only the time tells.
+        Files.writeString(notes, "Dentist appointment on March 9.");
+        assertThat(Files.size(notes)).isEqualTo(before.sizeBytes());
+        Files.setLastModifiedTime(notes, FileTime.from(before.modifiedTime().plusSeconds(90)));
+
+        rescanAndWait();
+
+        assertThat(index.getChunks(notes))
+                .extracting(Chunk::text)
+                .containsExactly("Dentist appointment on March 9.");
+        assertThat(index.getFile(notes).orElseThrow().modifiedTime())
+                .isEqualTo(before.modifiedTime().plusSeconds(90));
+    }
+
+    @Test
+    void theWorkerStartsOnceAndOnlyOnAnIndexItCanWrite() throws Exception {
+        // setUp() started it.
+        assertThatThrownBy(() -> indexer.start())
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("already started");
+
+        try (SearchIndex readOnly = SearchIndex.open(home.resolve("app/index"))) {
+            Indexer second =
+                    new Indexer(
+                            config,
+                            queue,
+                            new ScriptedExtractor(),
+                            new Chunker(200),
+                            readOnly,
+                            model);
+            assertThatThrownBy(second::start)
+                    .isInstanceOf(IllegalStateException.class)
+                    .hasMessageContaining("only runs in WRITER mode");
+        }
+    }
+
+    @Test
+    void aSubfolderThatCantBeReadDoesNotStopTheScanOfTheRest() throws Exception {
+        rescanAndWait();
+        // A file deleted since the last scan: its entry is removed only if the scan of the
+        // whole folder finishes.
+        Files.delete(docs.resolve("photo.bin"));
+        Files.writeString(docs.resolve("new-notes.txt"), "Budget review on Friday.");
+        Path locked = Files.createDirectories(docs.resolve("locked"));
+        Files.writeString(locked.resolve("hidden.txt"), "Text nobody can read.");
+        // Unreadable folders exist only where files have POSIX permissions (not on Windows).
+        assumeTrue(FileSystems.getDefault().supportedFileAttributeViews().contains("posix"));
+        Files.setPosixFilePermissions(locked, Set.of());
+        try {
+            assumeTrue(!Files.isReadable(locked), "running as root, which can read anything");
+
+            rescanAndWait();
+
+            assertThat(index.getFile(docs.resolve("new-notes.txt"))).isPresent();
+            assertThat(index.getFile(docs.resolve("photo.bin"))).isEmpty();
+            assertThat(index.getFile(locked.resolve("hidden.txt"))).isEmpty();
+            assertThat(indexer.getStatus().state()).isEqualTo(IndexerState.IDLE);
+        } finally {
+            Files.setPosixFilePermissions(locked, PosixFilePermissions.fromString("rwx------"));
+        }
+    }
+
+    @Test
+    void aQueuedFileThatIsExcludedBeforeItIsIndexedIsRemovedNotIndexed() throws Exception {
+        rescanAndWait();
+        Path notes = docs.resolve("sub/notes.txt");
+        assertThat(index.getFile(notes)).isPresent();
+        Files.writeString(notes, "Dentist moved to March 11. Bank PIN 4821.");
+
+        // The file was queued while it was still included (the watcher saw it change); a rule
+        // excluding it was added before the worker reached it.
+        config.addGlobalRule(ExclusionRule.parse("notes.txt"));
+        indexer.requestUpdate(notes);
+        await(() -> indexer.getStatus().isUpToDate());
+
+        assertThat(index.getFile(notes)).isEmpty();
+        assertThat(index.keywordSearch("PIN", SearchFilters.NONE, 5)).isEmpty();
+        assertThat(index.keywordSearch("dentist", SearchFilters.NONE, 5)).isEmpty();
+    }
+
+    @Test
+    void symbolicLinksAreNeverFollowedOrIndexed() throws Exception {
+        // Links inside the search folder to a file and to a folder outside it.
+        Path outside = home.resolve("outside");
+        Files.createDirectories(outside.resolve("folder"));
+        Files.writeString(outside.resolve("secret.txt"), "Text outside the search folder.");
+        Files.writeString(outside.resolve("folder/inner.txt"), "Text in a linked folder.");
+        Path fileLink =
+                Files.createSymbolicLink(docs.resolve("link.txt"), outside.resolve("secret.txt"));
+        Path folderLink =
+                Files.createSymbolicLink(docs.resolve("linked"), outside.resolve("folder"));
+
+        rescanAndWait();
+
+        assertThat(index.getFile(fileLink)).isEmpty();
+        assertThat(index.getFile(folderLink.resolve("inner.txt"))).isEmpty();
+        assertThat(index.keywordSearch("outside", SearchFilters.NONE, 5)).isEmpty();
+        assertThat(index.keywordSearch("linked", SearchFilters.NONE, 5)).isEmpty();
+        // The real files beside them are indexed as usual.
+        assertThat(index.getFile(docs.resolve("lease.pdf"))).isPresent();
+
+        // A link offered directly, as the file watcher might, is not indexed either.
+        indexer.requestUpdate(fileLink);
+        await(() -> indexer.getStatus().isUpToDate());
+        assertThat(index.getFile(fileLink)).isEmpty();
+    }
+
+    @Test
+    void aFileThatHitsTheExtractionLimitIsIndexedAsPartial() throws Exception {
+        Files.writeString(docs.resolve("huge-log.txt"), "The first ten million characters.");
+
+        rescanAndWait();
+
+        IndexedFile huge = index.getFile(docs.resolve("huge-log.txt")).orElseThrow();
+        assertThat(huge.extractionStatus()).isEqualTo(ExtractionStatus.PARTIAL);
+        // What was extracted is still searchable.
+        assertThat(index.keywordSearch("million", SearchFilters.NONE, 5))
+                .extracting(hit -> hit.file().path())
+                .containsExactly(docs.resolve("huge-log.txt"));
+    }
+
+    @Test
+    void aDeletedSubfolderRequestedDirectlyTakesAllItsFilesOutOfTheIndex() throws Exception {
+        Files.writeString(docs.resolve("sub/budget.txt"), "The spring budget.");
+        rescanAndWait();
+        assertThat(index.getFile(docs.resolve("sub/budget.txt"))).isPresent();
+
+        // What the file watcher reports when a folder is deleted: the folder's own path.
+        Files.delete(docs.resolve("sub/notes.txt"));
+        Files.delete(docs.resolve("sub/budget.txt"));
+        Files.delete(docs.resolve("sub"));
+        indexer.requestUpdate(docs.resolve("sub"));
+        await(() -> indexer.getStatus().isUpToDate());
+
+        assertThat(index.getFile(docs.resolve("sub/notes.txt"))).isEmpty();
+        assertThat(index.getFile(docs.resolve("sub/budget.txt"))).isEmpty();
+        assertThat(index.keywordSearch("dentist", SearchFilters.NONE, 5)).isEmpty();
+        assertThat(index.getFile(docs.resolve("lease.pdf"))).isPresent();
+    }
+
+    @Test
     void aDeletedFileRequestedDirectlyIsRemoved() throws Exception {
         rescanAndWait();
         Path lease = docs.resolve("lease.pdf");
@@ -172,6 +325,71 @@ class IndexerTest {
         await(() -> notifications.stream().anyMatch(IndexStatus::isUpToDate));
         assertThat(notifications.get(notifications.size() - 1).isUpToDate()).isTrue();
         assertThat(index.getFile(lease)).isEmpty();
+    }
+
+    /** Replaces the started worker with one that uses this extractor and embedding model. */
+    void restartWith(TextExtractor extractor, EmbeddingModel embeddingModel) throws Exception {
+        indexer.stop();
+        indexer = new Indexer(config, queue, extractor, new Chunker(200), index, embeddingModel);
+        indexer.addStatusListener(notifications::add);
+        indexer.start();
+    }
+
+    @Test
+    void anUnexpectedErrorWhileExtractingMarksOnlyThatFileFailed() throws Exception {
+        Files.writeString(docs.resolve("bug.txt"), "This file trips a bug in a library.");
+        ScriptedExtractor scripted = new ScriptedExtractor();
+        restartWith(
+                new TextExtractor() {
+                    @Override
+                    public ExtractedDocument extract(Path file)
+                            throws UnsupportedFormatException, IOException, ExtractionException {
+                        if (file.getFileName().toString().equals("bug.txt")) {
+                            throw new IllegalStateException("a bug in a library");
+                        }
+                        return scripted.extract(file);
+                    }
+
+                    @Override
+                    public void close() {}
+                },
+                model);
+
+        rescanAndWait();
+
+        assertThat(index.getFile(docs.resolve("bug.txt")).orElseThrow().extractionStatus())
+                .isEqualTo(ExtractionStatus.FAILED);
+        // The worker carried on with the other files.
+        assertThat(index.getFile(docs.resolve("lease.pdf")).orElseThrow().extractionStatus())
+                .isEqualTo(ExtractionStatus.OK);
+        assertThat(indexer.getStatus().state()).isEqualTo(IndexerState.IDLE);
+    }
+
+    @Test
+    void anUnexpectedErrorOutsideAFileStopsTheWorkerAndReportsStopped() throws Exception {
+        restartWith(
+                new ScriptedExtractor(),
+                new EmbeddingModel() {
+                    @Override
+                    public List<float[]> embed(List<String> texts) {
+                        throw new IllegalStateException("a bug in the embedding library");
+                    }
+
+                    @Override
+                    public int getDimension() {
+                        return ScriptedEmbeddingModel.DIMENSION;
+                    }
+                });
+
+        indexer.requestUpdate(docs);
+
+        // The worker reports STOPPED, which tells the CLI to stop waiting. (When the commit while
+        // stopping also fails, as Lucene's did in the defect this guards against, STOPPED is still
+        // reached; SearchIndex can't be made to fail here, so that was checked by hand.)
+        await(() -> indexer.getStatus().state() == IndexerState.STOPPED);
+        assertThat(notifications.getLast().state()).isEqualTo(IndexerState.STOPPED);
+        // What phase 1 indexed before the error was committed while stopping.
+        assertThat(index.getFile(docs.resolve("lease.pdf"))).isPresent();
     }
 
     @Test

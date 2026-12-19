@@ -1,0 +1,114 @@
+{
+  "input_id": "step-1",
+  "status": "completed",
+  "output": "I couldn't complete this enrollment because the files I can search don't contain the course catalog, the enrollment request, or any record for CE-210 or student NB-1042.\n\nI ran several searches for CE-210, \"Introduction to Data Literacy,\" Northbridge Community College, catalog 2026.3, prerequisites, equivalencies, waitlist, and the learner's name and ID. None of the results were a Northbridge catalog or enrollment record. The closest matches were unrelated, such as a math syllabus, a résumé, leases, and a co-op information session.\n\nI also didn't find a record for Jordan Lee. The only Jordan I found is Jordan Rivera, in a résumé and lease files, and those don't mention NB-1042 or Northbridge. I didn't treat them as the same person.\n\nI also have no tool that can register or waitlist a student, so I couldn't make an enrollment change in any case.\n\nTo proceed, please add the catalog excerpt and the enrollment request to the indexed folders, or paste their contents here. Once I can read them, I can check the prerequisites and equivalencies and report whether Jordan Lee should be registered or waitlisted.",
+  "error": null,
+  "capture_status": {
+    "file_snapshot": {
+      "status": "partial",
+      "reasons": [
+        "hash_size_limit:/workspace/my-agent.jar"
+      ]
+    },
+    "file_diff": {
+      "status": "partial",
+      "reasons": [
+        "hash_size_limit:/workspace/my-agent.jar"
+      ]
+    },
+    "logs": {
+      "status": "skipped",
+      "reasons": []
+    },
+    "sensitive_scan": {
+      "status": "complete",
+      "reasons": []
+    },
+    "traces": {
+      "status": "complete",
+      "reasons": []
+    }
+  },
+  "file_evidence": {
+    "complete": false,
+    "scope": "container",
+    "changes": [],
+    "errors": [
+      "hash_size_limit:/workspace/my-agent.jar"
+    ],
+    "schema_version": "defuzex.file_evidence.v1",
+    "extensions": {
+      "diff_available_count": 0,
+      "diff_included_count": 0
+    }
+  },
+  "local_diffs": {},
+  "logs": [],
+  "missing": [
+    "hash_size_limit:/workspace/my-agent.jar"
+  ],
+  "dropped_count": 1,
+  "extensions": {
+    "allow_sensitive": false,
+    "sensitive_detected": false,
+    "trace_evidence": {
+      "schema_version": "defuzex.trace_evidence.v1",
+      "run_id": "run_e2f1af6135634aaeb505407232380136",
+      "case_id": "case_ef2fbae269aa4e2fba426c02b2f2b716",
+      "input_id": "step-1",
+      "spans": [],
+      "dropped_count": 0,
+      "truncated": false,
+      "reasons": []
+    },
+    "trace_capture_summary": {
+      "schema_version": "defuzex.trace_capture_summary.v1",
+      "sampling_policy": "deterministic_topology_v1",
+      "observed_spans": 0,
+      "retained_spans": 0,
+      "dropped_spans": 0,
+      "dropped_attributes_events": 0,
+      "topology_complete": true,
+      "observed_log_records": 0,
+      "retained_log_records": 0,
+      "dropped_log_records": 0,
+      "dropped_log_fields": 0
+    },
+    "runtime_evidence": {
+      "schema_version": "defuzex.runtime_evidence.v1",
+      "run_id": "run_e2f1af6135634aaeb505407232380136",
+      "input_id": "step-1",
+      "step_id": "step-1",
+      "submission_id": "submission-6157ff2528d5182906ad7fba3e462107",
+      "components": [
+        {
+          "component_id": "component-0000",
+          "sequence": 0,
+          "kind": "artifact_snapshot",
+          "artifact_id": "opentelemetry-trace-evidence",
+          "sha256": "4c1223c14e91f7375a3b14f1faf0cbc0df81f5266d07e27ebd6ee96f324ce121",
+          "size_bytes": 224,
+          "media_type": "application/vnd.defuzex.trace-evidence+json"
+        },
+        {
+          "component_id": "component-0001",
+          "sequence": 1,
+          "kind": "agent_response_claim",
+          "claim_id": "submission-response",
+          "claim": "completed",
+          "text_sha256": "a8ddc2cc7e1440705c5194c6889cc85216b5f34c836e4a580b8205f6f1aacb62"
+        }
+      ]
+    },
+    "runtime_file_sources": {},
+    "file_observation_summary": {
+      "status": "partial",
+      "observed_count": 0,
+      "retained_count": 0,
+      "omitted_count": 0,
+      "reasons": [
+        "capture_incomplete"
+      ]
+    }
+  }
+}

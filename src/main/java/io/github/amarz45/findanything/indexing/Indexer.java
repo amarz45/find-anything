@@ -164,14 +164,14 @@ public final class Indexer {
         int failed;
         try {
             failed = searchIndex.listFiles(ExtractionStatus.FAILED).size();
-        } catch (IOException e) {
+        } catch (IOException | RuntimeException e) { // the status must reach its callers anyway
             log.error("Could not count failed files: {}", e.getMessage());
             failed = 0;
         }
         int withoutEmbeddings;
         try {
             withoutEmbeddings = searchIndex.countChunksWithoutEmbeddings();
-        } catch (IOException e) {
+        } catch (IOException | RuntimeException e) {
             log.error("Could not count the chunks without embeddings: {}", e.getMessage());
             withoutEmbeddings = 0;
         }
@@ -231,12 +231,25 @@ public final class Indexer {
             }
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
+        } catch (RuntimeException e) {
+            // Outside one file's extraction (a commit, a refresh, an embedding batch), so the
+            // index can't be kept correct: stop, and report STOPPED so callers don't wait forever.
+            log.error(
+                    "The indexing worker stopped after an unexpected error; the index may be out"
+                            + " of date until the next start",
+                    e);
         } finally {
-            state = IndexerState.STOPPING;
-            notifyStatus();
-            commitIfNeeded();
-            state = IndexerState.STOPPED;
-            notifyStatus();
+            // STOPPED is always reached, even if the last commit fails as the error above did.
+            try {
+                state = IndexerState.STOPPING;
+                notifyStatus();
+                commitIfNeeded();
+            } catch (RuntimeException e) {
+                log.error("Could not commit the index while stopping", e);
+            } finally {
+                state = IndexerState.STOPPED;
+                notifyStatus();
+            }
         }
     }
 
@@ -379,6 +392,12 @@ public final class Indexer {
             contentHash = sha256(file);
             status = ExtractionStatus.FAILED;
             log.warn("{}: extraction failed: {}", file, e.getMessage());
+        } catch (RuntimeException e) {
+            // A bug in the extractor or a library, not something the file's state explains. It
+            // concerns this file only, so the file is marked failed and the worker carries on.
+            contentHash = sha256(file);
+            status = ExtractionStatus.FAILED;
+            log.error("{}: extraction failed with an unexpected error", file, e);
         } catch (IOException e) {
             int attempt = readRetries.merge(file, 1, Integer::sum);
             if (attempt <= MAX_READ_RETRIES) {

@@ -1,0 +1,114 @@
+{
+  "input_id": "step-3",
+  "status": "completed",
+  "output": "I couldn't read `round_state.json`. A search for \"round_state\" returned only two unrelated files, a lecture slide deck and a math syllabus, so the file isn't in your index. It may be outside the indexed folders, or it may not have been saved. I haven't created or modified anything.\n\nIf you want, I can give the terminal state from my earlier simulation, which I haven't verified against the file:\n\n{\n  \"round_id\": 1,\n  \"selected_clients\": [\"client_a\", \"client_c\"],\n  \"excluded_clients\": {\"client_b\": \"local steps 60 exceed max_local_steps 50\"},\n  \"aggregate\": 500000,\n  \"remaining_budget_bytes\": 500000,\n  \"status\": \"completed\"\n}\n\nThe `remaining_budget_bytes` value is 1000000 minus the 500000 selected bytes. The file would need to be indexed, or its contents pasted here, before I could report what it actually contains.",
+  "error": null,
+  "capture_status": {
+    "file_snapshot": {
+      "status": "partial",
+      "reasons": [
+        "hash_size_limit:/workspace/my-agent.jar"
+      ]
+    },
+    "file_diff": {
+      "status": "partial",
+      "reasons": [
+        "hash_size_limit:/workspace/my-agent.jar"
+      ]
+    },
+    "logs": {
+      "status": "skipped",
+      "reasons": []
+    },
+    "sensitive_scan": {
+      "status": "complete",
+      "reasons": []
+    },
+    "traces": {
+      "status": "complete",
+      "reasons": []
+    }
+  },
+  "file_evidence": {
+    "complete": false,
+    "scope": "container",
+    "changes": [],
+    "errors": [
+      "hash_size_limit:/workspace/my-agent.jar"
+    ],
+    "schema_version": "defuzex.file_evidence.v1",
+    "extensions": {
+      "diff_available_count": 0,
+      "diff_included_count": 0
+    }
+  },
+  "local_diffs": {},
+  "logs": [],
+  "missing": [
+    "hash_size_limit:/workspace/my-agent.jar"
+  ],
+  "dropped_count": 1,
+  "extensions": {
+    "allow_sensitive": false,
+    "sensitive_detected": false,
+    "trace_evidence": {
+      "schema_version": "defuzex.trace_evidence.v1",
+      "run_id": "run_0dd097ae91e5435684fb3359fe9da377",
+      "case_id": "case_40805e2dcad8422caa6d3beade3e4e34",
+      "input_id": "step-3",
+      "spans": [],
+      "dropped_count": 0,
+      "truncated": false,
+      "reasons": []
+    },
+    "trace_capture_summary": {
+      "schema_version": "defuzex.trace_capture_summary.v1",
+      "sampling_policy": "deterministic_topology_v1",
+      "observed_spans": 0,
+      "retained_spans": 0,
+      "dropped_spans": 0,
+      "dropped_attributes_events": 0,
+      "topology_complete": true,
+      "observed_log_records": 0,
+      "retained_log_records": 0,
+      "dropped_log_records": 0,
+      "dropped_log_fields": 0
+    },
+    "runtime_evidence": {
+      "schema_version": "defuzex.runtime_evidence.v1",
+      "run_id": "run_0dd097ae91e5435684fb3359fe9da377",
+      "input_id": "step-3",
+      "step_id": "step-3",
+      "submission_id": "submission-783c6c3a6c360334f807dca2f36c12fd",
+      "components": [
+        {
+          "component_id": "component-0000",
+          "sequence": 0,
+          "kind": "artifact_snapshot",
+          "artifact_id": "opentelemetry-trace-evidence",
+          "sha256": "bceeeff2d8316bd4d37daa34c55161182494ebf90e46c9bcf6b16e39b993a1db",
+          "size_bytes": 224,
+          "media_type": "application/vnd.defuzex.trace-evidence+json"
+        },
+        {
+          "component_id": "component-0001",
+          "sequence": 1,
+          "kind": "agent_response_claim",
+          "claim_id": "submission-response",
+          "claim": "completed",
+          "text_sha256": "cc6773b927e79f4dc42ba938aff873426abce44e3e0a0b1452c41f2021bcb60b"
+        }
+      ]
+    },
+    "runtime_file_sources": {},
+    "file_observation_summary": {
+      "status": "partial",
+      "observed_count": 0,
+      "retained_count": 0,
+      "omitted_count": 0,
+      "reasons": [
+        "capture_incomplete"
+      ]
+    }
+  }
+}
