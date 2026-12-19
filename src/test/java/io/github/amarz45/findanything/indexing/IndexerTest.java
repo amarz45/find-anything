@@ -1,6 +1,7 @@
 package io.github.amarz45.findanything.indexing;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import io.github.amarz45.findanything.config.ExclusionRule;
@@ -161,6 +162,28 @@ class IndexerTest {
                 .containsExactly("Dentist appointment on March 9.");
         assertThat(index.getFile(notes).orElseThrow().modifiedTime())
                 .isEqualTo(before.modifiedTime().plusSeconds(90));
+    }
+
+    @Test
+    void theWorkerStartsOnceAndOnlyOnAnIndexItCanWrite() throws Exception {
+        // setUp() started it.
+        assertThatThrownBy(() -> indexer.start())
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("already started");
+
+        try (SearchIndex readOnly = SearchIndex.open(home.resolve("app/index"))) {
+            Indexer second =
+                    new Indexer(
+                            config,
+                            queue,
+                            new ScriptedExtractor(),
+                            new Chunker(200),
+                            readOnly,
+                            model);
+            assertThatThrownBy(second::start)
+                    .isInstanceOf(IllegalStateException.class)
+                    .hasMessageContaining("only runs in WRITER mode");
+        }
     }
 
     @Test

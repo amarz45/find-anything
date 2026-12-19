@@ -1,6 +1,7 @@
 package io.github.amarz45.findanything.indexing;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import io.github.amarz45.findanything.config.IndexConfig;
 import java.nio.file.Files;
@@ -141,6 +142,21 @@ class FileWatcherTest {
         } finally {
             fileWatcher.stop();
             fileWatcher.stop(); // stopping twice does nothing
+        }
+    }
+
+    @Test
+    void theWatcherMustBeStartedOnceBeforeAFolderIsWatched() throws Exception {
+        assertThatThrownBy(() -> fileWatcher.watch(docs))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("not started");
+        fileWatcher.start();
+        try {
+            assertThatThrownBy(() -> fileWatcher.start())
+                    .isInstanceOf(IllegalStateException.class)
+                    .hasMessageContaining("already started");
+        } finally {
+            fileWatcher.stop();
         }
     }
 
